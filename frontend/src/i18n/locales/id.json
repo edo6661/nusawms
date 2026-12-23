@@ -1,0 +1,124 @@
+{
+  "app": {
+    "name": "NusaWMS",
+    "subtitle": "WH-JKT · Kontrol Operasi",
+    "livePolling": "Live 2d",
+    "actorBadge": "demo-operator"
+  },
+  "nav": {
+    "rackMap": "Peta Rak",
+    "operations": "Operasional",
+    "chaosLab": "Lab Chaos",
+    "comingSoon": "Hadir di scope berikutnya"
+  },
+  "theme": {
+    "toggleLabel": "Ubah tema warna",
+    "light": "Terang",
+    "dark": "Gelap"
+  },
+  "lang": {
+    "toggleLabel": "Ubah bahasa"
+  },
+  "common": {
+    "close": "Tutup",
+    "cancel": "Batal",
+    "retry": "Coba Lagi",
+    "loading": "Memuat...",
+    "empty": "Tidak ada data",
+    "pcs": "PCS",
+    "allZones": "Semua Zona",
+    "zone": "Zona {{zone}}",
+    "traceId": "Trace ID"
+  },
+  "kpi": {
+    "capacityUtilization": "Utilisasi Kapasitas",
+    "capacitySub": "{{occupancy}} / {{capacity}} PCS di {{locations}} bin",
+    "activeBatches": "Batch Aktif",
+    "holdSub": "{{count}} status HOLD",
+    "nearExpiryAlerts": "Peringatan Kedaluwarsa",
+    "expiredSub": "{{count}} kedaluwarsa",
+    "reservedUnits": "Unit Ter-reservasi",
+    "reservedSub": "Dikunci untuk outbound FEFO"
+  },
+  "rackMap": {
+    "title": "Peta Rak Gudang Visual",
+    "description": "Okupansi bin real-time, kesehatan kedaluwarsa FEFO, dan status karantina di WH-JKT.",
+    "zoneFilter": "Filter zona",
+    "legendNormal": "Normal (<70%)",
+    "legendWarning": "Peringatan (70–89%)",
+    "legendCritical": "Kritis (>=90%)",
+    "legendHold": "Ada HOLD",
+    "legendExpiry": "Mendekati / Kedaluwarsa",
+    "emptyBins": "Tidak ada bin penyimpanan untuk filter ini.",
+    "loadErrorTitle": "Tidak dapat menghubungi API gudang",
+    "loadErrorBody": "Pastikan server backend berjalan dan dapat diakses, lalu coba lagi.",
+    "typeStorage": "PENYIMPANAN",
+    "typePacking": "PACKING",
+    "occupancy": "{{current}} / {{max}} PCS",
+    "batchesCount": "{{count}} batch",
+    "holdCount": "{{count}} HOLD",
+    "expiredBadge": "{{count}} exp",
+    "nearExpiryBadge": "{{count}} segera"
+  },
+  "inspector": {
+    "title": "Bin {{code}}",
+    "subtitle": "Zona {{zone}} · Lorong {{aisle}} · Rak {{rack}} · Bin {{bin}}",
+    "capacityLabel": "Okupansi",
+    "availableCapacity": "{{count}} PCS tersisa",
+    "batchesTitle": "Batch Inventaris",
+    "noBatches": "Bin ini saat ini kosong.",
+    "sku": "SKU",
+    "batchNo": "Batch",
+    "expiry": "Kedaluwarsa (WIB)",
+    "nonPerishable": "Non-perishable",
+    "onHand": "Fisik",
+    "reserved": "Dipesan",
+    "available": "Tersedia",
+    "version": "v{{version}}",
+    "holdAction": "Tahan (HOLD)",
+    "releaseHoldAction": "Lepas ke AVAILABLE",
+    "holdSuccess": "Batch {{batchNo}} sekarang berstatus {{status}}.",
+    "ledgerTitle": "Riwayat Mutasi Terbaru",
+    "noLedger": "Belum ada mutasi stok tercatat pada bin ini.",
+    "expiryStatus": {
+      "NON_PERISHABLE": "Non-Perishable",
+      "EXPIRED": "KEDALUWARSA",
+      "CRITICAL": "Kritis (<=7h)",
+      "WARNING": "Segera (8–30h)",
+      "OK": "Aman"
+    },
+    "batchStatus": {
+      "AVAILABLE": "AVAILABLE",
+      "HOLD": "HOLD"
+    },
+    "movementType": {
+      "RECEIVE_PUTAWAY": "Terima / Putaway",
+      "RESERVE": "Reservasi (FEFO)",
+      "RELEASE": "Pelepasan",
+      "DISPATCH": "Pengiriman",
+      "OPNAME_ADJ": "Penyesuaian Opname",
+      "STATUS_CHANGE": "Perubahan Status"
+    }
+  },
+  "placeholders": {
+    "operationsTitle": "Alur Operasional (S08)",
+    "operationsBody": "UI Terima/Putaway, Outbound FEFO, Scan & Pack, dan Cycle Count akan aktif di Scope S08.",
+    "chaosTitle": "Lab Rekayasa & Chaos (S09)",
+    "chaosBody": "Uji Konkurensi 50-vs-5, Circuit Breaker Kurir, dan Replay DLQ RabbitMQ akan aktif di Scope S09.",
+    "backToRackMap": "Kembali ke Peta Rak"
+  },
+  "errors": {
+    "VALIDATION_ERROR": "Input tidak valid: {{reason}}",
+    "NOT_FOUND": "{{resource}} yang diminta tidak ditemukan.",
+    "LOCATION_CAPACITY_EXCEEDED": "Kapasitas bin {{location_code}} terlampaui (maks {{max_capacity}}, terisi {{current_occupancy}}).",
+    "INSUFFICIENT_STOCK": "Stok tersedia tidak cukup untuk {{sku}} (diminta {{requested}}, tersedia {{available}}).",
+    "OPTIMISTIC_LOCK_CONFLICT": "Konflik pembaruan bersamaan terdeteksi (ekspektasi v{{expected_version}}, saat ini v{{current_version}}). Muat ulang dan coba lagi.",
+    "INVALID_STATE_TRANSITION": "Tidak dapat mengubah {{resource}} dari {{current_status}} ke {{target_status}}.",
+    "QTY_BELOW_RESERVED": "Jumlah fisik ({{qty_on_hand}}) tidak boleh lebih kecil dari unit ter-reservasi ({{qty_reserved}}).",
+    "COOLDOWN_ACTIVE": "Cooldown aktif untuk {{action}}. Harap tunggu {{retry_after_seconds}}d.",
+    "COURIER_UNAVAILABLE": "Layanan kurir tidak tersedia (Circuit Breaker: {{breaker_state}}).",
+    "INTERNAL_ERROR": "Terjadi kesalahan server tak terduga. Silakan coba lagi.",
+    "NETWORK_ERROR": "Tidak dapat terhubung ke server NusaWMS. Periksa koneksi Anda.",
+    "GENERIC": "Permintaan gagal ({{code}})."
+  }
+}

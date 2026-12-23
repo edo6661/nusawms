@@ -1,0 +1,124 @@
+{
+  "app": {
+    "name": "NusaWMS",
+    "subtitle": "WH-JKT · Operations Control",
+    "livePolling": "Live 2s",
+    "actorBadge": "demo-operator"
+  },
+  "nav": {
+    "rackMap": "Rack Map",
+    "operations": "Operations",
+    "chaosLab": "Chaos Lab",
+    "comingSoon": "Coming in next scope"
+  },
+  "theme": {
+    "toggleLabel": "Toggle color theme",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "lang": {
+    "toggleLabel": "Switch language"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "loading": "Loading...",
+    "empty": "No data available",
+    "pcs": "PCS",
+    "allZones": "All Zones",
+    "zone": "Zone {{zone}}",
+    "traceId": "Trace ID"
+  },
+  "kpi": {
+    "capacityUtilization": "Capacity Utilization",
+    "capacitySub": "{{occupancy}} / {{capacity}} PCS across {{locations}} bins",
+    "activeBatches": "Active Batches",
+    "holdSub": "{{count}} on HOLD",
+    "nearExpiryAlerts": "Near-Expiry Alerts",
+    "expiredSub": "{{count}} expired",
+    "reservedUnits": "Reserved Units",
+    "reservedSub": "Locked for outbound FEFO"
+  },
+  "rackMap": {
+    "title": "Visual Warehouse Rack Map",
+    "description": "Real-time bin occupancy, FEFO expiry health, and quarantine status across WH-JKT.",
+    "zoneFilter": "Filter by zone",
+    "legendNormal": "Normal (<70%)",
+    "legendWarning": "Warning (70–89%)",
+    "legendCritical": "Critical (>=90%)",
+    "legendHold": "Has HOLD",
+    "legendExpiry": "Near-Expiry / Expired",
+    "emptyBins": "No storage bins match the selected filter.",
+    "loadErrorTitle": "Unable to reach warehouse API",
+    "loadErrorBody": "Verify the backend server is running and reachable, then retry.",
+    "typeStorage": "STORAGE",
+    "typePacking": "PACKING",
+    "occupancy": "{{current}} / {{max}} PCS",
+    "batchesCount": "{{count}} batches",
+    "holdCount": "{{count}} HOLD",
+    "expiredBadge": "{{count}} exp",
+    "nearExpiryBadge": "{{count}} soon"
+  },
+  "inspector": {
+    "title": "Bin {{code}}",
+    "subtitle": "Zone {{zone}} · Aisle {{aisle}} · Rack {{rack}} · Bin {{bin}}",
+    "capacityLabel": "Occupancy",
+    "availableCapacity": "{{count}} PCS free",
+    "batchesTitle": "Inventory Batches",
+    "noBatches": "This bin is currently empty.",
+    "sku": "SKU",
+    "batchNo": "Batch",
+    "expiry": "Expiry (WIB)",
+    "nonPerishable": "Non-perishable",
+    "onHand": "On Hand",
+    "reserved": "Reserved",
+    "available": "Available",
+    "version": "v{{version}}",
+    "holdAction": "Put on HOLD",
+    "releaseHoldAction": "Release to AVAILABLE",
+    "holdSuccess": "Batch {{batchNo}} is now {{status}}.",
+    "ledgerTitle": "Recent Stock Ledger",
+    "noLedger": "No recent movements recorded for this bin.",
+    "expiryStatus": {
+      "NON_PERISHABLE": "Non-Perishable",
+      "EXPIRED": "EXPIRED",
+      "CRITICAL": "Critical (<=7d)",
+      "WARNING": "Soon (8–30d)",
+      "OK": "Healthy"
+    },
+    "batchStatus": {
+      "AVAILABLE": "AVAILABLE",
+      "HOLD": "HOLD"
+    },
+    "movementType": {
+      "RECEIVE_PUTAWAY": "Receive / Putaway",
+      "RESERVE": "Reserve (FEFO)",
+      "RELEASE": "Release",
+      "DISPATCH": "Dispatch",
+      "OPNAME_ADJ": "Cycle Count Adj",
+      "STATUS_CHANGE": "Status Change"
+    }
+  },
+  "placeholders": {
+    "operationsTitle": "Operational Workflows (S08)",
+    "operationsBody": "Receive/Putaway, Outbound FEFO, Scan & Pack, and Cycle Count UI will be enabled in Scope S08.",
+    "chaosTitle": "Engineering & Chaos Lab (S09)",
+    "chaosBody": "50-vs-5 Concurrency Battle Test, Courier Circuit Breaker, and RabbitMQ DLQ Replay will be enabled in Scope S09.",
+    "backToRackMap": "Back to Rack Map"
+  },
+  "errors": {
+    "VALIDATION_ERROR": "Invalid input: {{reason}}",
+    "NOT_FOUND": "Requested {{resource}} was not found.",
+    "LOCATION_CAPACITY_EXCEEDED": "Bin {{location_code}} capacity exceeded (max {{max_capacity}}, current {{current_occupancy}}).",
+    "INSUFFICIENT_STOCK": "Insufficient available stock for {{sku}} (requested {{requested}}, available {{available}}).",
+    "OPTIMISTIC_LOCK_CONFLICT": "Concurrent update conflict detected (expected v{{expected_version}}, current v{{current_version}}). Refresh and retry.",
+    "INVALID_STATE_TRANSITION": "Cannot change {{resource}} from {{current_status}} to {{target_status}}.",
+    "QTY_BELOW_RESERVED": "Quantity ({{qty_on_hand}}) cannot be lower than reserved units ({{qty_reserved}}).",
+    "COOLDOWN_ACTIVE": "Cooldown active for {{action}}. Please wait {{retry_after_seconds}}s.",
+    "COURIER_UNAVAILABLE": "Courier service unavailable (Circuit Breaker: {{breaker_state}}).",
+    "INTERNAL_ERROR": "An unexpected server error occurred. Please try again.",
+    "NETWORK_ERROR": "Cannot connect to NusaWMS server. Check your connection.",
+    "GENERIC": "Request failed ({{code}})."
+  }
+}
