@@ -9,7 +9,8 @@
     "rackMap": "Rack Map",
     "operations": "Operations",
     "chaosLab": "Chaos Lab",
-    "comingSoon": "Coming in next scope"
+    "primaryLabel": "Primary navigation",
+    "mobileLabel": "Mobile navigation"
   },
   "theme": {
     "toggleLabel": "Toggle color theme",
@@ -22,7 +23,9 @@
   "common": {
     "close": "Close",
     "cancel": "Cancel",
+    "dismiss": "Dismiss notification",
     "retry": "Retry",
+    "clearFilters": "Clear filters",
     "loading": "Loading...",
     "empty": "No data available",
     "pcs": "PCS",
@@ -46,6 +49,10 @@
   "rackMap": {
     "title": "Visual Warehouse Rack Map",
     "description": "Real-time bin occupancy, FEFO expiry health, and quarantine status across WH-JKT.",
+    "quickStartLabel": "Quick demo:",
+    "quickStartInspect": "Click any bin to inspect or cycle-count",
+    "quickStartOperations": "FEFO Outbound",
+    "quickStartChaos": "50-vs-5 Chaos Lab",
     "zoneFilter": "Filter by zone",
     "legendNormal": "Normal (<70%)",
     "legendWarning": "Warning (70–89%)",
@@ -61,7 +68,11 @@
     "batchesCount": "{{count}} batches",
     "holdCount": "{{count}} HOLD",
     "expiredBadge": "{{count}} exp",
-    "nearExpiryBadge": "{{count}} soon"
+    "nearExpiryBadge": "{{count}} soon",
+    "alertCritical": "CRITICAL",
+    "alertWarning": "WARN",
+    "zoneSummary": "{{bins}} bins · {{avg}}% avg",
+    "zoneCriticalCount": "{{count}} critical"
   },
   "inspector": {
     "title": "Bin {{code}}",
@@ -131,10 +142,12 @@
       "locationLabel": "Target Storage Bin",
       "selectLocation": "Select target bin...",
       "locationCapacityHint": "{{available}} PCS free / {{max}} max",
+      "capacityWarning": "Exceeds free capacity ({{available}} PCS available in {{code}}).",
       "batchNoLabel": "Batch / Lot No.",
       "qtyLabel": "Quantity (PCS)",
       "expiryLabel": "Expiry Date (WIB)",
       "expiryHint": "Leave blank for non-perishable items.",
+      "optionalGroup": "Optional Reference & Notes",
       "referenceLabel": "Reference ID (Optional)",
       "notesLabel": "Notes (Optional)",
       "notesPlaceholder": "e.g. Inbound PO-2026-01",
@@ -146,6 +159,8 @@
       "lockVersion": "Lock Version",
       "newQtyLabel": "Physical Qty On Hand (PCS)",
       "newQtyHint": "Must be >= {{reserved}} PCS currently reserved.",
+      "deltaPreview": "Adjustment: {{delta}} PCS",
+      "refreshedBanner": "Refreshed to v{{version}} ({{qty}} PCS on hand).",
       "notesLabel": "Adjustment Reason (Optional)",
       "notesPlaceholder": "e.g. Physical count variance",
       "submit": "Save Opname",
@@ -162,6 +177,9 @@
       "qtyLabel": "Qty",
       "addLine": "Add SKU Line",
       "removeLine": "Remove line",
+      "fefoTag": "FEFO Auto-Allocation",
+      "duplicateSkuWarning": "Duplicate SKU lines detected; quantities will combine on allocation.",
+      "overStockWarning": "Requested qty exceeds available stock ({{available}} PCS).",
       "createSubmit": "Allocate & Create Order",
       "createSuccessToast": "Order {{orderNo}} created and FEFO allocated.",
       "statusFilter": "Filter by order status",
@@ -170,7 +188,8 @@
       "colOrderNo": "Order No.",
       "colStatus": "Status",
       "colItems": "Lines",
-      "colProgress": "Picked / Alloc / Req",
+      "colProgress": "Fulfillment",
+      "progressBrief": "{{picked}} pack · {{allocated}}/{{requested}} alloc",
       "colCreated": "Created (WIB)",
       "colActions": "Actions",
       "inspectAction": "Inspect allocations",
@@ -186,6 +205,7 @@
       "cancelSuccessToast": "Order {{orderNo}} cancelled and stock released.",
       "cancelConfirmTitle": "Cancel Outbound Order?",
       "cancelConfirmBody": "Cancelling {{orderNo}} will immediately release all reserved batch quantities back to available stock.",
+      "cancelSummary": "{{allocated}} PCS reserved across {{lines}} line(s)",
       "confirmCancelSubmit": "Yes, Cancel Order",
       "status": {
         "PENDING": "PENDING",
@@ -193,6 +213,12 @@
         "PICKED": "PICKED",
         "DISPATCHED": "DISPATCHED",
         "CANCELLED": "CANCELLED"
+      },
+      "allocationStatus": {
+        "RESERVED": "RESERVED",
+        "PICKED": "PICKED",
+        "DISPATCHED": "DISPATCHED",
+        "RELEASED": "RELEASED"
       }
     },
     "ledger": {
@@ -215,7 +241,6 @@
   "chaosLab": {
     "title": "Engineering & Chaos Lab",
     "subtitle": "Live distributed-systems proofs: pessimistic FEFO locking, courier circuit breaker, and RabbitMQ DLQ replay.",
-    "pollingBadge": "Live 2s polling",
     "cooldownBadge": "Cooldown {{seconds}}s",
     "battle": {
       "title": "50-vs-5 Concurrency Battle Test",
@@ -224,6 +249,9 @@
       "ctaCooldown": "Cooldown ({{seconds}}s)",
       "toastSuccess": "Battle Test complete: {{succeeded}} allocated, {{rejected}} rejected (409).",
       "proofBanner": "Zero oversell & zero deadlocks verified under 50x parallel contention.",
+      "proofBannerFailed": "Contention anomaly detected: {{oversell}} oversell, {{deadlocks}} deadlocks.",
+      "barAllocated": "{{count}} Allocated",
+      "barRejected": "{{count}} Rejected (409)",
       "emptyHint": "Click the button above to launch 50 concurrent goroutines against 5 remaining units.",
       "metricSucceeded": "Succeeded",
       "metricRejected": "Rejected (409)",
@@ -235,6 +263,7 @@
     "breaker": {
       "title": "Courier Circuit Breaker Simulator",
       "description": "Inject courier faults or 5s latency to trip gobreaker (CLOSED → OPEN) and observe automatic 2-minute fault revert.",
+      "stateHint": "CLOSED → OPEN trips after consecutive courier errors; click Probe Courier to drive state transitions.",
       "probeCta": "Probe Courier",
       "modeSelectorLabel": "Courier Chaos Mode",
       "autoRevert": "Auto-revert {{time}}",
@@ -244,8 +273,7 @@
       "countRequests": "Requests",
       "countSuccesses": "Successes",
       "countFailures": "Failures",
-      "countConsecSuccess": "Consec. OK",
-      "countConsecFail": "Consec. Fail",
+      "countStreak": "Streak (OK / Fail)",
       "modes": {
         "HEALTHY": "Healthy",
         "ERROR": "Simulate Courier Error",
@@ -264,6 +292,7 @@
       "replaySuccess": "Replayed DLQ event {{id}} into Outbox.",
       "previewPayload": "Inspect JSON payload",
       "payloadModalTitle": "DLQ Event Payload",
+      "jsonPayloadHeading": "JSON Payload",
       "empty": "No dead-letter events found. Trigger a Poison Pill to test DLQ routing.",
       "colFailedAt": "Failed At (WIB)",
       "colRoutingKey": "Routing Key / ID",
@@ -276,13 +305,6 @@
         "DISCARDED": "DISCARDED"
       }
     }
-  },
-  "placeholders": {
-    "operationsTitle": "Operational Workflows (S08)",
-    "operationsBody": "Receive/Putaway, Outbound FEFO, Scan & Pack, and Cycle Count UI will be enabled in Scope S08.",
-    "chaosTitle": "Engineering & Chaos Lab (S09)",
-    "chaosBody": "50-vs-5 Concurrency Battle Test, Courier Circuit Breaker, and RabbitMQ DLQ Replay will be enabled in Scope S09.",
-    "backToRackMap": "Back to Rack Map"
   },
   "errors": {
     "VALIDATION_ERROR": "Invalid input: {{reason}}",

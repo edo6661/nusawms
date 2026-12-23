@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { cn } from '../../lib/cn';
+import { ToastContext } from './useToast';
 
 interface ToastItem {
   id: number;
@@ -8,24 +10,36 @@ interface ToastItem {
   message: string;
 }
 
-interface ToastContextValue {
-  pushToast: (tone: 'success' | 'error', message: string) => void;
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null);
-
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const timersRef = useRef<Map<number, number>>(new Map());
 
   const dismiss = useCallback((id: number) => {
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        window.clearTimeout(timer);
+      }
+      timers.clear();
+    };
   }, []);
 
   const pushToast = useCallback(
     (tone: 'success' | 'error', message: string) => {
       const id = Date.now() + Math.floor(Math.random() * 1000);
       setToasts((prev) => [...prev.slice(-3), { id, tone, message }]);
-      window.setTimeout(() => dismiss(id), 4000);
+      const timer = window.setTimeout(() => dismiss(id), 4000);
+      timersRef.current.set(id, timer);
     },
     [dismiss],
   );
@@ -33,13 +47,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ pushToast }}>
       {children}
-      <div
-        aria-live="polite"
-        className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
-      >
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none">
         {toasts.map((toast) => (
           <div
             key={toast.id}
+            role={toast.tone === 'error' ? 'alert' : 'status'}
+            aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
             className={cn(
               'pointer-events-auto flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs shadow-lg',
               toast.tone === 'error'
@@ -56,8 +69,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => dismiss(toast.id)}
-              aria-label="Dismiss"
-              className="opacity-70 hover:opacity-100 cursor-pointer"
+              aria-label={t('common.dismiss')}
+              className="rounded p-0.5 opacity-80 hover:opacity-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -66,10 +79,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast(): ToastContextValue {
-  const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error('useToast must be used within ToastProvider');
-  return ctx;
 }

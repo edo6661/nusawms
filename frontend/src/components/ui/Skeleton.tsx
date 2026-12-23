@@ -5,7 +5,7 @@ export function Skeleton({ className }: { className?: string }) {
     <div
       aria-hidden="true"
       className={cn(
-        'animate-pulse rounded-md bg-[var(--bg-surface-hover)]',
+        'animate-pulse motion-reduce:animate-none rounded-md bg-[var(--bg-surface-hover)]',
         className,
       )}
     />

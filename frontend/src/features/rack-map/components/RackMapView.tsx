@@ -1,9 +1,20 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PackagePlus, RefreshCw, ServerCrash } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Flame,
+  PackagePlus,
+  RefreshCw,
+  RotateCcw,
+  ServerCrash,
+} from 'lucide-react';
 import type { LocationRackSummary } from '../../../types/api';
+import type { AppRoute } from '../../../components/layout/AppShell';
 import { cn } from '../../../lib/cn';
 import { formatApiError } from '../../../lib/error-i18n';
+import { useUrlSearchParams } from '../../../lib/use-url-params';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Skeleton } from '../../../components/ui/Skeleton';
@@ -14,10 +25,23 @@ import { RackCard } from './RackCard';
 import { RackInspectorDrawer } from './RackInspectorDrawer';
 
 const ZONES = ['ALL', 'ZN-A', 'ZN-B', 'ZN-C'] as const;
+type ZoneFilter = (typeof ZONES)[number];
 
-export function RackMapView() {
+function parseZone(raw: string | null): ZoneFilter {
+  if (raw && (ZONES as readonly string[]).includes(raw)) {
+    return raw as ZoneFilter;
+  }
+  return 'ALL';
+}
+
+interface RackMapViewProps {
+  onNavigate?: (route: AppRoute) => void;
+}
+
+export function RackMapView({ onNavigate }: RackMapViewProps) {
   const { t } = useTranslation();
-  const [selectedZone, setSelectedZone] = useState<(typeof ZONES)[number]>('ALL');
+  const [params, updateParams] = useUrlSearchParams();
+  const selectedZone = parseZone(params.get('zone'));
   const [inspectedLocation, setInspectedLocation] = useState<LocationRackSummary | null>(null);
   const [receiveOpen, setReceiveOpen] = useState(false);
 
@@ -35,6 +59,10 @@ export function RackMapView() {
     return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [locationsQuery.data]);
 
+  const setZone = (zone: ZoneFilter) => {
+    updateParams({ zone: zone === 'ALL' ? null : zone });
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -47,7 +75,7 @@ export function RackMapView() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" size="sm" onClick={() => setReceiveOpen(true)}>
-            <PackagePlus className="h-4 w-4" aria-hidden="true" />
+            <PackagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
             {t('operations.receive.openAction')}
           </Button>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('rackMap.zoneFilter')}>
@@ -57,9 +85,10 @@ export function RackMapView() {
                 <button
                   key={zone}
                   type="button"
-                  onClick={() => setSelectedZone(zone)}
+                  aria-pressed={active}
+                  onClick={() => setZone(zone)}
                   className={cn(
-                    'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                    'min-h-10 sm:min-h-8 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]',
                     active
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]',
@@ -69,28 +98,64 @@ export function RackMapView() {
                 </button>
               );
             })}
+            {selectedZone !== 'ALL' ? (
+              <Button size="sm" variant="ghost" onClick={() => setZone('ALL')}>
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                {t('common.clearFilters')}
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>
 
-      <KpiStrip summary={summaryQuery.data} loading={summaryQuery.isLoading} />
+      {onNavigate ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-[var(--text-secondary)]">
+            <span className="font-semibold text-[var(--text-primary)]">
+              {t('rackMap.quickStartLabel')}
+            </span>
+            <span>{t('rackMap.quickStartInspect')}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button size="sm" variant="secondary" onClick={() => onNavigate('operations')}>
+              {t('rackMap.quickStartOperations')}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => onNavigate('chaos-lab')}>
+              <Flame className="h-3.5 w-3.5 text-[var(--status-warning)]" aria-hidden="true" />
+              {t('rackMap.quickStartChaos')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <KpiStrip
+        summary={summaryQuery.data}
+        loading={summaryQuery.isLoading}
+        error={summaryQuery.isError ? summaryQuery.error : undefined}
+        onRetry={() => void summaryQuery.refetch()}
+      />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--text-secondary)]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-normal)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-normal)]" aria-hidden="true" />
           {t('rackMap.legendNormal')}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-warning)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-warning)]" aria-hidden="true" />
           {t('rackMap.legendWarning')}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-critical)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-critical)]" aria-hidden="true" />
           {t('rackMap.legendCritical')}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-hold)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-hold)]" aria-hidden="true" />
           {t('rackMap.legendHold')}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <AlertTriangle className="h-3 w-3 text-[var(--status-warning)]" aria-hidden="true" />
+          {t('rackMap.legendExpiry')}
         </span>
       </div>
 
@@ -122,28 +187,52 @@ export function RackMapView() {
           ))}
         </div>
       ) : groupedByZone.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-[var(--text-muted)]">
-          {t('rackMap.emptyBins')}
+        <Card className="p-8 text-center space-y-3">
+          <p className="text-sm text-[var(--text-muted)]">{t('rackMap.emptyBins')}</p>
+          {selectedZone !== 'ALL' ? (
+            <Button size="sm" variant="secondary" onClick={() => setZone('ALL')}>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('common.clearFilters')}
+            </Button>
+          ) : null}
         </Card>
       ) : (
         <div className="space-y-6">
-          {groupedByZone.map(([zone, bins]) => (
-            <section key={zone} aria-label={t('common.zone', { zone })} className="space-y-2.5">
-              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
-                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                  {t('common.zone', { zone })}
-                </h2>
-                <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                  {bins.length}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {bins.map((loc) => (
-                  <RackCard key={loc.id} location={loc} onSelect={setInspectedLocation} />
-                ))}
-              </div>
-            </section>
-          ))}
+          {groupedByZone.map(([zone, bins]) => {
+            const avgOccupancy =
+              bins.length > 0
+                ? bins.reduce((sum, item) => sum + item.occupancy_pct, 0) / bins.length
+                : 0;
+            const criticalCount = bins.filter((item) => item.capacity_alert === 'CRITICAL').length;
+
+            return (
+              <section key={zone} aria-label={t('common.zone', { zone })} className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5">
+                  <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    {t('common.zone', { zone })}
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {t('rackMap.zoneSummary', {
+                        bins: bins.length,
+                        avg: avgOccupancy.toFixed(0),
+                      })}
+                    </span>
+                    {criticalCount > 0 ? (
+                      <Badge tone="critical" className="font-mono tabular-nums">
+                        {t('rackMap.zoneCriticalCount', { count: criticalCount })}
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {bins.map((loc) => (
+                    <RackCard key={loc.id} location={loc} onSelect={setInspectedLocation} />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 

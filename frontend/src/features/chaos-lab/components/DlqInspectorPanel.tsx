@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Eye, RotateCcw, Skull, Timer } from 'lucide-react';
+import { Eye, RefreshCw, RotateCcw, Skull, Timer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTimeWIB } from '../../../lib/date-wib';
 import { formatApiError } from '../../../lib/error-i18n';
+import { useUrlSearchParams } from '../../../lib/use-url-params';
 import type { DeadLetterEvent, DeadLetterEventStatus } from '../../../types/api';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -12,7 +13,7 @@ import { Dialog } from '../../../components/ui/Dialog';
 import { IconButton } from '../../../components/ui/IconButton';
 import { InlineAlert } from '../../../components/ui/InlineAlert';
 import { Select } from '../../../components/ui/Select';
-import { useToast } from '../../../components/ui/Toast';
+import { useToast } from '../../../components/ui/useToast';
 import { Tooltip } from '../../../components/ui/Tooltip';
 import {
   useDlqEvents,
@@ -27,13 +28,24 @@ const dlqStatusTone: Record<DeadLetterEventStatus, BadgeTone> = {
   DISCARDED: 'neutral',
 };
 
+const VALID_DLQ_STATUSES: DeadLetterEventStatus[] = ['PENDING_REPLAY', 'REPLAYED', 'DISCARDED'];
+
+function parseDlqStatus(raw: string | null): DeadLetterEventStatus | '' {
+  if (raw && VALID_DLQ_STATUSES.includes(raw as DeadLetterEventStatus)) {
+    return raw as DeadLetterEventStatus;
+  }
+  return '';
+}
+
 export function DlqInspectorPanel() {
   const { t, i18n } = useTranslation();
   const { pushToast } = useToast();
   const cooldown = useCooldownTimer();
+  const [params, updateParams] = useUrlSearchParams();
 
-  const [statusFilter, setStatusFilter] = useState<DeadLetterEventStatus | ''>('');
-  const [page, setPage] = useState(1);
+  const statusFilter = parseDlqStatus(params.get('dlqStatus'));
+  const page = Math.max(1, Number(params.get('dlqPage') ?? '1') || 1);
+
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewEvent, setPreviewEvent] = useState<DeadLetterEvent | null>(null);
   const [replayingId, setReplayingId] = useState<string | null>(null);
@@ -49,6 +61,10 @@ export function DlqInspectorPanel() {
     try {
       const res = await poisonMutation.mutateAsync();
       cooldown.start(10);
+      // reset restrictive status filter so the newly queued event is immediately visible
+      if (statusFilter !== '' && statusFilter !== 'PENDING_REPLAY') {
+        updateParams({ dlqStatus: null, dlqPage: '1' });
+      }
       pushToast('success', t('chaosLab.dlq.poisonQueued', { id: res.event_id.slice(0, 8) }));
     } catch (err) {
       cooldown.syncFromError(err);
@@ -117,6 +133,7 @@ export function DlqInspectorPanel() {
         <div className="inline-flex items-center justify-end gap-1.5">
           <Tooltip content={t('chaosLab.dlq.previewPayload')}>
             <IconButton
+              showNativeTitle={false}
               label={t('chaosLab.dlq.previewPayload')}
               onClick={() => setPreviewEvent(row)}
             >
@@ -130,7 +147,7 @@ export function DlqInspectorPanel() {
             loading={replayingId === row.id}
             onClick={() => handleReplay(row)}
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {t('chaosLab.dlq.replayCta')}
           </Button>
         </div>
@@ -154,10 +171,12 @@ export function DlqInspectorPanel() {
           <Select
             aria-label={t('chaosLab.dlq.filterStatus')}
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as DeadLetterEventStatus | '');
-              setPage(1);
-            }}
+            onChange={(e) =>
+              updateParams({
+                dlqStatus: (e.target.value as DeadLetterEventStatus | '') || null,
+                dlqPage: '1',
+              })
+            }
             className="w-44"
           >
             <option value="">{t('chaosLab.dlq.allStatuses')}</option>
@@ -165,6 +184,17 @@ export function DlqInspectorPanel() {
             <option value="REPLAYED">{t('chaosLab.dlq.statuses.REPLAYED')}</option>
             <option value="DISCARDED">{t('chaosLab.dlq.statuses.DISCARDED')}</option>
           </Select>
+
+          {statusFilter ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => updateParams({ dlqStatus: null, dlqPage: '1' })}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('common.clearFilters')}
+            </Button>
+          ) : null}
 
           {cooldown.secondsLeft > 0 ? (
             <Badge tone="warning" className="tabular-nums">
@@ -180,7 +210,7 @@ export function DlqInspectorPanel() {
             disabled={poisonMutation.isPending || cooldown.secondsLeft > 0}
             onClick={handlePoisonPill}
           >
-            <Skull className="h-4 w-4" aria-hidden="true" />
+            <Skull className="h-4 w-4 shrink-0" aria-hidden="true" />
             {cooldown.secondsLeft > 0
               ? t('chaosLab.dlq.poisonCooldown', { seconds: cooldown.secondsLeft })
               : t('chaosLab.dlq.poisonCta')}
@@ -190,15 +220,41 @@ export function DlqInspectorPanel() {
 
       {errorMsg ? <InlineAlert tone="error" message={errorMsg} /> : null}
 
+      {dlqQuery.isError ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--status-critical)]/30 bg-[var(--status-critical-bg)] px-3.5 py-2.5">
+          <InlineAlert
+            tone="error"
+            message={formatApiError(dlqQuery.error, t)}
+            className="border-0 bg-transparent p-0"
+          />
+          <Button size="sm" variant="secondary" onClick={() => void dlqQuery.refetch()}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : null}
+
       <DataTable
         columns={columns}
         rows={dlqQuery.data?.data ?? []}
         rowKey={(row) => row.id}
         loading={dlqQuery.isLoading}
         emptyMessage={t('chaosLab.dlq.empty')}
+        emptyAction={
+          statusFilter ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => updateParams({ dlqStatus: null, dlqPage: '1' })}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('common.clearFilters')}
+            </Button>
+          ) : undefined
+        }
         meta={dlqQuery.data?.meta}
-        onPageChange={setPage}
-        pageLabel={(p, tp, total) => t('common.pageSummary', { page: p, totalPages: tp, total })}
+        onPageChange={(nextPage) => updateParams({ dlqPage: String(nextPage) })}
+        pageLabel={(p, tp, total) => t('common.pageInfo', { page: p, totalPages: tp, total })}
         prevLabel={t('common.prev')}
         nextLabel={t('common.next')}
       />
@@ -228,7 +284,7 @@ export function DlqInspectorPanel() {
             </div>
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-3 overflow-x-auto">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                JSON Payload
+                {t('chaosLab.dlq.jsonPayloadHeading')}
               </p>
               <pre className="text-[11px] font-mono text-[var(--text-primary)] whitespace-pre-wrap break-all">
                 {JSON.stringify(previewEvent.payload, null, 2)}

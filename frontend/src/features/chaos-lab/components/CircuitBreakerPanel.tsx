@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Radio, ShieldAlert, Timer } from 'lucide-react';
+import { Activity, Radio, RefreshCw, ShieldAlert, Timer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatApiError } from '../../../lib/error-i18n';
 import type {
@@ -12,7 +12,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { InlineAlert } from '../../../components/ui/InlineAlert';
 import { Skeleton } from '../../../components/ui/Skeleton';
-import { useToast } from '../../../components/ui/Toast';
+import { useToast } from '../../../components/ui/useToast';
 import {
   useCircuitBreakerStatus,
   useProbeCircuitBreaker,
@@ -49,7 +49,10 @@ export function CircuitBreakerPanel() {
     setProbeError(null);
     try {
       await setModeMutation.mutateAsync(mode);
-      pushToast('success', t('chaosLab.breaker.modeChanged', { mode: t(`chaosLab.breaker.modes.${mode}`) }));
+      pushToast(
+        'success',
+        t('chaosLab.breaker.modeChanged', { mode: t(`chaosLab.breaker.modes.${mode}`) }),
+      );
     } catch (err) {
       setProbeError(formatApiError(err, t));
     }
@@ -93,26 +96,41 @@ export function CircuitBreakerPanel() {
           <p className="text-xs text-[var(--text-secondary)]">
             {t('chaosLab.breaker.description')}
           </p>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            {t('chaosLab.breaker.stateHint')}
+          </p>
         </div>
 
         <Button
           variant="secondary"
           size="md"
           loading={probeMutation.isPending}
-          disabled={statusQuery.isLoading}
+          disabled={statusQuery.isLoading || statusQuery.isError}
           onClick={handleProbe}
-          className="shrink-0"
+          className="shrink-0 w-full sm:w-auto"
         >
-          <Radio className="h-4 w-4" aria-hidden="true" />
+          <Radio className="h-4 w-4 shrink-0" aria-hidden="true" />
           {t('chaosLab.breaker.probeCta')}
         </Button>
       </div>
 
       {statusQuery.isLoading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          {[0, 1, 2, 3, 4].map((i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}
+        </div>
+      ) : statusQuery.isError ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--status-critical)]/30 bg-[var(--status-critical-bg)] px-3.5 py-2.5">
+          <InlineAlert
+            tone="error"
+            message={formatApiError(statusQuery.error, t)}
+            className="border-0 bg-transparent p-0"
+          />
+          <Button size="sm" variant="secondary" onClick={() => void statusQuery.refetch()}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('common.retry')}
+          </Button>
         </div>
       ) : breaker ? (
         <>
@@ -120,19 +138,24 @@ export function CircuitBreakerPanel() {
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
               {t('chaosLab.breaker.modeSelectorLabel')}
             </p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t('chaosLab.breaker.modeSelectorLabel')}>
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label={t('chaosLab.breaker.modeSelectorLabel')}
+            >
               {MODES.map((mode) => {
                 const active = breaker.mode === mode;
                 return (
                   <Button
                     key={mode}
                     size="sm"
+                    aria-pressed={active}
                     variant={active ? (mode === 'HEALTHY' ? 'primary' : 'danger') : 'secondary'}
                     disabled={setModeMutation.isPending}
                     onClick={() => handleModeChange(mode)}
                   >
                     {mode !== 'HEALTHY' ? (
-                      <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                      <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     ) : null}
                     {t(`chaosLab.breaker.modes.${mode}`)}
                   </Button>
@@ -141,7 +164,7 @@ export function CircuitBreakerPanel() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <CounterBox label={t('chaosLab.breaker.countRequests')} value={breaker.counts.requests} />
             <CounterBox
               label={t('chaosLab.breaker.countSuccesses')}
@@ -154,12 +177,8 @@ export function CircuitBreakerPanel() {
               tone={breaker.counts.total_failures > 0 ? 'critical' : 'neutral'}
             />
             <CounterBox
-              label={t('chaosLab.breaker.countConsecSuccess')}
-              value={breaker.counts.consecutive_successes}
-            />
-            <CounterBox
-              label={t('chaosLab.breaker.countConsecFail')}
-              value={breaker.counts.consecutive_failures}
+              label={t('chaosLab.breaker.countStreak')}
+              value={`${breaker.counts.consecutive_successes} / ${breaker.counts.consecutive_failures}`}
               tone={breaker.counts.consecutive_failures > 0 ? 'warning' : 'neutral'}
             />
           </div>
@@ -169,7 +188,10 @@ export function CircuitBreakerPanel() {
       {probeError ? <InlineAlert tone="error" message={probeError} /> : null}
 
       {lastProbe ? (
-        <div className="rounded-lg border border-[var(--status-normal)]/30 bg-[var(--status-normal-bg)] px-3 py-2 text-xs text-[var(--status-normal)] flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="status"
+          className="rounded-lg border border-[var(--status-normal)]/30 bg-[var(--status-normal-bg)] px-3 py-2 text-xs text-[var(--status-normal)] flex flex-wrap items-center justify-between gap-2"
+        >
           <span>
             {t('chaosLab.breaker.probeSuccessBanner', {
               tracking: lastProbe.tracking_number,
@@ -188,7 +210,7 @@ function CounterBox({
   tone = 'neutral',
 }: {
   label: string;
-  value: number;
+  value: number | string;
   tone?: 'neutral' | 'normal' | 'warning' | 'critical';
 }) {
   const valueClass =

@@ -12,9 +12,9 @@
   --border-strong: #cbd5e1;
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #64748b;
-  --accent-primary: #0284c7;
-  --accent-primary-hover: #0369a1;
+  --text-muted: #526071;
+  --accent-primary: #0369a1;
+  --accent-primary-hover: #075985;
   --accent-primary-fg: #ffffff;
   --status-normal: #15803d;
   --status-normal-bg: #dcfce7;
@@ -35,8 +35,8 @@
   --border-subtle: #233142;
   --border-strong: #33475e;
   --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
   --accent-primary: #38bdf8;
   --accent-primary-hover: #0ea5e9;
   --accent-primary-fg: #082f49;
@@ -44,7 +44,7 @@
   --status-normal-bg: #052e16;
   --status-warning: #f59e0b;
   --status-warning-bg: #451a03;
-  --status-critical: #ef4444;
+  --status-critical: #f87171;
   --status-critical-bg: #450a0a;
   --status-hold: #a78bfa;
   --status-hold-bg: #2e1065;
@@ -62,6 +62,42 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  color: var(--text-primary);
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--accent-primary);
+}
+
+* {
+  scrollbar-width: thin;
+}
+
+dialog {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 160ms ease-out,
+    transform 160ms ease-out;
+}
+
+dialog[open] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 dialog::backdrop {
@@ -71,4 +107,11 @@ dialog::backdrop {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog {
+    transition: none;
+    transform: none;
+  }
 }

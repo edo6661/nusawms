@@ -15,12 +15,21 @@ function getInitialLanguage(): 'en' | 'id' {
   return 'en';
 }
 
+function syncDocumentLang(lang: 'en' | 'id'): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang;
+  }
+}
+
+const initialLanguage = getInitialLanguage();
+syncDocumentLang(initialLanguage);
+
 void i18n.use(initReactI18next).init({
   resources: {
     en: { translation: en },
     id: { translation: id },
   },
-  lng: getInitialLanguage(),
+  lng: initialLanguage,
   fallbackLng: 'en',
   interpolation: {
     escapeValue: false,
@@ -28,6 +37,7 @@ void i18n.use(initReactI18next).init({
 });
 
 export function setAppLanguage(lang: 'en' | 'id'): void {
+  syncDocumentLang(lang);
   void i18n.changeLanguage(lang);
   try {
     localStorage.setItem(STORAGE_KEY, lang);

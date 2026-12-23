@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { PackagePlus } from 'lucide-react';
+import { AlertTriangle, PackagePlus } from 'lucide-react';
 import { formatApiError } from '../../../lib/error-i18n';
 import { Button } from '../../../components/ui/Button';
 import { Dialog } from '../../../components/ui/Dialog';
 import { InlineAlert } from '../../../components/ui/InlineAlert';
 import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
-import { useToast } from '../../../components/ui/Toast';
+import { useToast } from '../../../components/ui/useToast';
 import { useLocations } from '../../rack-map/hooks/useRackMap';
 import { useProducts, useReceivePutaway } from '../hooks/useOperations';
 import {
@@ -30,12 +30,14 @@ export function ReceivePutawayModal({
 }: ReceivePutawayModalProps) {
   const { t } = useTranslation();
   const { pushToast } = useToast();
+  const formId = useId();
   const locationsQuery = useLocations();
   const productsQuery = useProducts();
   const receiveMutation = useReceivePutaway();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -53,6 +55,9 @@ export function ReceivePutawayModal({
     },
   });
 
+  const selectedLocationId = useWatch({ control, name: 'location_id' });
+  const watchedQty = useWatch({ control, name: 'qty' });
+
   useEffect(() => {
     if (open) {
       setSubmitError(null);
@@ -68,10 +73,18 @@ export function ReceivePutawayModal({
     }
   }, [open, defaultLocationId, reset]);
 
-  const storageLocations = (locationsQuery.data ?? []).filter(
-    (loc) => loc.location_type === 'STORAGE',
+  const storageLocations = useMemo(
+    () => (locationsQuery.data ?? []).filter((loc) => loc.location_type === 'STORAGE'),
+    [locationsQuery.data],
   );
   const products = productsQuery.data ?? [];
+
+  const selectedLocation = useMemo(
+    () => storageLocations.find((loc) => loc.id === selectedLocationId),
+    [storageLocations, selectedLocationId],
+  );
+  const exceedsCapacity =
+    selectedLocation !== undefined && Number(watchedQty ?? 0) > selectedLocation.available_capacity;
 
   const onSubmit = async (values: ReceivePutawayFormValues) => {
     setSubmitError(null);
@@ -105,14 +118,30 @@ export function ReceivePutawayModal({
       title={t('operations.receive.title')}
       subtitle={t('operations.receive.subtitle')}
       closeLabel={t('common.close')}
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            loading={receiveMutation.isPending}
+          >
+            <PackagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {t('operations.receive.submit')}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {submitError ? <InlineAlert tone="error" message={submitError} /> : null}
 
         <Select
           label={t('operations.receive.productLabel')}
           error={errors.product_id?.message ? t(errors.product_id.message) : undefined}
-          autoFocus
+          data-autofocus="true"
           {...register('product_id')}
         >
           <option value="">{t('operations.receive.selectProduct')}</option>
@@ -131,10 +160,12 @@ export function ReceivePutawayModal({
           <option value="">{t('operations.receive.selectLocation')}</option>
           {storageLocations.map((loc) => (
             <option key={loc.id} value={loc.id}>
-              {loc.code} ({t('operations.receive.locationCapacityHint', {
+              {loc.code} (
+              {t('operations.receive.locationCapacityHint', {
                 available: loc.available_capacity,
                 max: loc.max_capacity,
-              })})
+              })}
+              )
             </option>
           ))}
         </Select>
@@ -157,39 +188,46 @@ export function ReceivePutawayModal({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input
-            type="date"
-            label={t('operations.receive.expiryLabel')}
-            hint={t('operations.receive.expiryHint')}
-            className="font-mono tabular-nums"
-            error={errors.expiry_date?.message ? t(errors.expiry_date.message) : undefined}
-            {...register('expiry_date')}
-          />
-          <Input
-            label={t('operations.receive.referenceLabel')}
-            placeholder="RCV-2026-001"
-            error={errors.reference_id?.message ? t(errors.reference_id.message) : undefined}
-            {...register('reference_id')}
-          />
-        </div>
+        {exceedsCapacity && selectedLocation ? (
+          <div className="flex items-start gap-2 rounded-md border border-[var(--status-warning)]/35 bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning)]">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {t('operations.receive.capacityWarning', {
+                available: selectedLocation.available_capacity,
+                code: selectedLocation.code,
+              })}
+            </span>
+          </div>
+        ) : null}
 
         <Input
-          label={t('operations.receive.notesLabel')}
-          placeholder={t('operations.receive.notesPlaceholder')}
-          error={errors.notes?.message ? t(errors.notes.message) : undefined}
-          {...register('notes')}
+          type="date"
+          label={t('operations.receive.expiryLabel')}
+          hint={t('operations.receive.expiryHint')}
+          className="font-mono tabular-nums"
+          error={errors.expiry_date?.message ? t(errors.expiry_date.message) : undefined}
+          {...register('expiry_date')}
         />
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="primary" loading={receiveMutation.isPending}>
-            <PackagePlus className="h-4 w-4" aria-hidden="true" />
-            {t('operations.receive.submit')}
-          </Button>
-        </div>
+        <details className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 py-2.5">
+          <summary className="cursor-pointer text-xs font-medium text-[var(--text-secondary)] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] rounded-sm">
+            {t('operations.receive.optionalGroup')}
+          </summary>
+          <div className="mt-3 space-y-3">
+            <Input
+              label={t('operations.receive.referenceLabel')}
+              placeholder="RCV-2026-001"
+              error={errors.reference_id?.message ? t(errors.reference_id.message) : undefined}
+              {...register('reference_id')}
+            />
+            <Input
+              label={t('operations.receive.notesLabel')}
+              placeholder={t('operations.receive.notesPlaceholder')}
+              error={errors.notes?.message ? t(errors.notes.message) : undefined}
+              {...register('notes')}
+            />
+          </div>
+        </details>
       </form>
     </Dialog>
   );

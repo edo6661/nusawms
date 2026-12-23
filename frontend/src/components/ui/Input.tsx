@@ -8,9 +8,11 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, hint, id, className, ...props }, ref) => {
+  ({ label, error, hint, id, className, 'aria-describedby': describedBy, ...props }, ref) => {
     const generatedId = useId();
     const inputId = id ?? generatedId;
+    const messageId = `${inputId}-msg`;
+    const hasMessage = Boolean(error || hint);
 
     return (
       <div className="space-y-1">
@@ -26,6 +28,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           aria-invalid={error ? 'true' : undefined}
+          aria-describedby={
+            hasMessage ? cn(describedBy, messageId) : describedBy
+          }
           className={cn(
             'h-9 w-full rounded-md border bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors',
             'focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--accent-primary)]',
@@ -37,9 +42,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           {...props}
         />
         {error ? (
-          <p className="text-xs text-[var(--status-critical)]">{error}</p>
+          <p id={messageId} role="alert" className="text-xs text-[var(--status-critical)]">
+            {error}
+          </p>
         ) : hint ? (
-          <p className="text-[11px] text-[var(--text-muted)]">{hint}</p>
+          <p id={messageId} className="text-[11px] text-[var(--text-muted)]">
+            {hint}
+          </p>
         ) : null}
       </div>
     );

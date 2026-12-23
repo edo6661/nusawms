@@ -8,9 +8,11 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
-  ({ label, error, hint, id, className, children, ...props }, ref) => {
+  ({ label, error, hint, id, className, children, 'aria-describedby': describedBy, ...props }, ref) => {
     const generatedId = useId();
     const selectId = id ?? generatedId;
+    const messageId = `${selectId}-msg`;
+    const hasMessage = Boolean(error || hint);
 
     return (
       <div className="space-y-1">
@@ -26,6 +28,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           ref={ref}
           id={selectId}
           aria-invalid={error ? 'true' : undefined}
+          aria-describedby={
+            hasMessage ? cn(describedBy, messageId) : describedBy
+          }
           className={cn(
             'h-9 w-full rounded-md border bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--text-primary)] transition-colors',
             'focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--accent-primary)]',
@@ -39,9 +44,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           {children}
         </select>
         {error ? (
-          <p className="text-xs text-[var(--status-critical)]">{error}</p>
+          <p id={messageId} role="alert" className="text-xs text-[var(--status-critical)]">
+            {error}
+          </p>
         ) : hint ? (
-          <p className="text-[11px] text-[var(--text-muted)]">{hint}</p>
+          <p id={messageId} className="text-[11px] text-[var(--text-muted)]">
+            {hint}
+          </p>
         ) : null}
       </div>
     );

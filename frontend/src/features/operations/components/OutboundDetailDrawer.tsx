@@ -9,7 +9,6 @@ import { Button } from '../../../components/ui/Button';
 import { Dialog } from '../../../components/ui/Dialog';
 import { InlineAlert } from '../../../components/ui/InlineAlert';
 import { Skeleton } from '../../../components/ui/Skeleton';
-import { useToast } from '../../../components/ui/Toast';
 import {
   useCancelOutboundOrder,
   useDispatchOutboundOrder,
@@ -20,7 +19,7 @@ import { orderStatusToneMap } from './orderStatusTone';
 
 const allocationStatusToneMap: Record<OutboundAllocationStatus, BadgeTone> = {
   RESERVED: 'warning',
-  PICKED: 'hold',
+  PICKED: 'accent',
   DISPATCHED: 'normal',
   RELEASED: 'neutral',
 };
@@ -33,7 +32,6 @@ interface OutboundDetailDrawerProps {
 export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'id' ? 'id-ID' : 'en-GB';
-  const { pushToast } = useToast();
 
   const detailQuery = useOutboundOrderDetail(orderId);
   const pickMutation = usePickOutboundOrder();
@@ -44,10 +42,12 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
     null,
   );
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   useEffect(() => {
     setFeedback(null);
     setConfirmCancelOpen(false);
+    setCancelError(null);
   }, [orderId]);
 
   const order = detailQuery.data;
@@ -59,7 +59,6 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
       const updated = await pickMutation.mutateAsync(order.id);
       const msg = t('operations.outbound.pickSuccessToast', { orderNo: updated.order_no });
       setFeedback({ tone: 'success', message: msg });
-      pushToast('success', msg);
     } catch (err) {
       setFeedback({ tone: 'error', message: formatApiError(err, t) });
     }
@@ -75,7 +74,6 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
         tracking: updated.tracking_number ?? '—',
       });
       setFeedback({ tone: 'success', message: msg });
-      pushToast('success', msg);
     } catch (err) {
       setFeedback({ tone: 'error', message: formatApiError(err, t) });
     }
@@ -83,16 +81,15 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
 
   const handleConfirmCancel = async () => {
     if (!order) return;
+    setCancelError(null);
     setFeedback(null);
     try {
       const updated = await cancelMutation.mutateAsync(order.id);
       setConfirmCancelOpen(false);
       const msg = t('operations.outbound.cancelSuccessToast', { orderNo: updated.order_no });
       setFeedback({ tone: 'success', message: msg });
-      pushToast('success', msg);
     } catch (err) {
-      setConfirmCancelOpen(false);
-      setFeedback({ tone: 'error', message: formatApiError(err, t) });
+      setCancelError(formatApiError(err, t));
     }
   };
 
@@ -130,8 +127,11 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
                   {t(`operations.outbound.status.${order.status}`)}
                 </Badge>
                 <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
-                  {order.total_picked} / {order.total_allocated} / {order.total_requested}{' '}
-                  {t('common.pcs')}
+                  {t('operations.outbound.progressBrief', {
+                    picked: order.total_picked,
+                    allocated: order.total_allocated,
+                    requested: order.total_requested,
+                  })}
                 </span>
               </div>
 
@@ -147,7 +147,7 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
                 </div>
               ) : null}
 
-              {(canPick || canDispatch || canCancel) ? (
+              {canPick || canDispatch || canCancel ? (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {canPick ? (
                     <Button
@@ -176,7 +176,10 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
                       size="sm"
                       variant="danger"
                       loading={cancelMutation.isPending}
-                      onClick={() => setConfirmCancelOpen(true)}
+                      onClick={() => {
+                        setCancelError(null);
+                        setConfirmCancelOpen(true);
+                      }}
                     >
                       <Ban className="h-3.5 w-3.5" aria-hidden="true" />
                       {t('operations.outbound.cancelAction')}
@@ -224,7 +227,7 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
                             />
                             <span className="font-mono font-semibold">{alloc.location_code}</span>
                             <Badge tone={allocationStatusToneMap[alloc.status]}>
-                              {alloc.status}
+                              {t(`operations.outbound.allocationStatus.${alloc.status}`)}
                             </Badge>
                           </div>
                           <div className="text-[11px] text-[var(--text-secondary)] font-mono">
@@ -250,17 +253,22 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
 
       <Dialog
         open={confirmCancelOpen}
-        onClose={() => setConfirmCancelOpen(false)}
+        onClose={() => {
+          setCancelError(null);
+          setConfirmCancelOpen(false);
+        }}
         title={t('operations.outbound.cancelConfirmTitle')}
         subtitle={order?.order_no}
         closeLabel={t('common.close')}
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-[var(--text-secondary)]">
-            {t('operations.outbound.cancelConfirmBody', { orderNo: order?.order_no ?? '' })}
-          </p>
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
-            <Button variant="secondary" onClick={() => setConfirmCancelOpen(false)}>
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setCancelError(null);
+                setConfirmCancelOpen(false);
+              }}
+            >
               {t('common.cancel')}
             </Button>
             <Button
@@ -272,6 +280,26 @@ export function OutboundDetailDrawer({ orderId, onClose }: OutboundDetailDrawerP
               {t('operations.outbound.confirmCancelSubmit')}
             </Button>
           </div>
+        }
+      >
+        <div className="space-y-3">
+          {cancelError ? <InlineAlert tone="error" message={cancelError} /> : null}
+          {order ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 py-2 text-xs">
+              <Badge tone={orderStatusToneMap[order.status]}>
+                {t(`operations.outbound.status.${order.status}`)}
+              </Badge>
+              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                {t('operations.outbound.cancelSummary', {
+                  allocated: order.total_allocated,
+                  lines: order.items.length,
+                })}
+              </span>
+            </div>
+          ) : null}
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t('operations.outbound.cancelConfirmBody', { orderNo: order?.order_no ?? '' })}
+          </p>
         </div>
       </Dialog>
     </>

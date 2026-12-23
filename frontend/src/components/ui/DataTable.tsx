@@ -19,12 +19,12 @@ export interface DataTableProps<T> {
   rowKey: (row: T) => string;
   loading?: boolean;
   emptyMessage: string;
+  emptyAction?: ReactNode;
   meta?: PaginationMeta;
   onPageChange?: (page: number) => void;
   pageLabel?: (page: number, totalPages: number, total: number) => string;
   prevLabel?: string;
   nextLabel?: string;
-  onRowClick?: (row: T) => void;
 }
 
 const alignClass = {
@@ -39,84 +39,87 @@ export function DataTable<T>({
   rowKey,
   loading = false,
   emptyMessage,
+  emptyAction,
   meta,
   onPageChange,
   pageLabel,
   prevLabel = 'Prev',
   nextLabel = 'Next',
-  onRowClick,
 }: DataTableProps<T>) {
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
   const currentPage = meta?.page ?? 1;
 
   return (
     <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-      <div className="max-h-[540px] overflow-auto">
-        <table className="w-full border-collapse text-xs">
-          <thead className="sticky top-0 z-10 bg-[var(--bg-surface-elevated)] border-b border-[var(--border-subtle)]">
-            <tr>
-              {columns.map((col) => (
-                <th
-                  key={col.key}
-                  scope="col"
-                  className={cn(
-                    'px-3 py-2.5 font-semibold uppercase tracking-wider text-[11px] text-[var(--text-secondary)] whitespace-nowrap',
-                    alignClass[col.align ?? 'left'],
-                    col.className,
-                  )}
-                >
-                  {col.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border-subtle)]">
-            {loading ? (
-              [0, 1, 2, 3, 4].map((idx) => (
-                <tr key={idx}>
-                  <td colSpan={columns.length} className="px-3 py-2.5">
-                    <Skeleton className="h-6 w-full" />
+      <div className="relative">
+        <div className="max-h-[540px] overflow-auto">
+          <table className="w-full border-collapse text-xs">
+            <thead className="sticky top-0 z-10 bg-[var(--bg-surface-elevated)] border-b border-[var(--border-subtle)]">
+              <tr>
+                {columns.map((col) => (
+                  <th
+                    key={col.key}
+                    scope="col"
+                    className={cn(
+                      'px-3 py-2.5 font-semibold uppercase tracking-wider text-[11px] text-[var(--text-secondary)] whitespace-nowrap',
+                      alignClass[col.align ?? 'left'],
+                      col.className,
+                    )}
+                  >
+                    {col.header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {loading ? (
+                [0, 1, 2, 3, 4].map((idx) => (
+                  <tr key={idx}>
+                    <td colSpan={columns.length} className="px-3 py-2.5">
+                      <Skeleton className="h-6 w-full" />
+                    </td>
+                  </tr>
+                ))
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={columns.length}
+                    className="px-3 py-8 text-center text-sm text-[var(--text-muted)]"
+                  >
+                    <div className="flex flex-col items-center gap-2.5">
+                      <span>{emptyMessage}</span>
+                      {emptyAction}
+                    </div>
                   </td>
                 </tr>
-              ))
-            ) : rows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={columns.length}
-                  className="px-3 py-8 text-center text-sm text-[var(--text-muted)]"
-                >
-                  {emptyMessage}
-                </td>
-              </tr>
-            ) : (
-              rows.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={cn(
-                    'transition-colors',
-                    onRowClick
-                      ? 'cursor-pointer hover:bg-[var(--bg-surface-hover)]'
-                      : 'hover:bg-[var(--bg-surface-elevated)]/60',
-                  )}
-                >
-                  {columns.map((col) => (
-                    <td
-                      key={col.key}
-                      className={cn(
-                        'px-3 py-2.5 align-middle',
-                        alignClass[col.align ?? 'left'],
-                        col.className,
-                      )}
-                    >
-                      {col.render(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                rows.map((row) => (
+                  <tr
+                    key={rowKey(row)}
+                    className="transition-colors hover:bg-[var(--bg-surface-elevated)]/60"
+                  >
+                    {columns.map((col) => (
+                      <td
+                        key={col.key}
+                        className={cn(
+                          'px-3 py-2.5 align-middle',
+                          alignClass[col.align ?? 'left'],
+                          col.className,
+                        )}
+                      >
+                        {col.render(row)}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-[var(--bg-surface)]/80 to-transparent sm:hidden"
+        />
       </div>
 
       {meta && onPageChange ? (

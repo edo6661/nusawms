@@ -3,14 +3,15 @@ import { ApiClientError } from '../../../lib/api-client';
 
 export function useCooldownTimer() {
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const isActive = secondsLeft > 0;
 
   useEffect(() => {
-    if (secondsLeft <= 0) return;
+    if (!isActive) return;
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [secondsLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isActive]);
 
   const start = useCallback((seconds: number) => {
     if (seconds > 0) {

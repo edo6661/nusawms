@@ -25,6 +25,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   const { t, i18n } = useTranslation();
   const [isDark, setIsDark] = useState<boolean>(getIsDark);
   const currentLang = i18n.language === 'id' ? 'id' : 'en';
+  const isLivePollingRoute = route === 'rack-map' || route === 'chaos-lab';
 
   useEffect(() => {
     const syncFromStorage = (e: StorageEvent) => {
@@ -75,10 +76,17 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                   <span className="font-semibold text-sm tracking-tight truncate">
                     {t('app.name')}
                   </span>
-                  <Badge tone="normal" className="hidden sm:inline-flex">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-normal)] animate-pulse" />
-                    {t('app.livePolling')}
-                  </Badge>
+                  {isLivePollingRoute ? (
+                    <span className="hidden sm:inline-flex">
+                      <Badge tone="normal">
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 rounded-full bg-[var(--status-normal)] animate-pulse motion-reduce:animate-none"
+                        />
+                        {t('app.livePolling')}
+                      </Badge>
+                    </span>
+                  ) : null}
                 </div>
                 <p className="text-[11px] text-[var(--text-secondary)] truncate hidden sm:block">
                   {t('app.subtitle')}
@@ -86,7 +94,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
               </div>
             </div>
 
-            <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
+            <nav aria-label={t('nav.primaryLabel')} className="hidden md:flex items-center gap-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = route === item.id;
@@ -94,9 +102,10 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => onNavigate(item.id)}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer',
+                      'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]',
                       active
                         ? 'bg-[var(--accent-primary)]/12 text-[var(--accent-primary)]'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]',
@@ -110,14 +119,16 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
             </nav>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <Badge tone="neutral" className="hidden lg:inline-flex font-mono">
-                {t('app.actorBadge')}
-              </Badge>
+              <span className="hidden lg:inline-flex">
+                <Badge tone="neutral" className="font-mono">
+                  {t('app.actorBadge')}
+                </Badge>
+              </span>
               <button
                 type="button"
                 onClick={toggleLang}
                 aria-label={t('lang.toggleLabel')}
-                className="inline-flex h-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-mono font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                className="inline-flex h-10 sm:h-8 min-w-10 sm:min-w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-mono font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
               >
                 {currentLang.toUpperCase()}
               </button>
@@ -132,7 +143,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
           </div>
 
           <nav
-            aria-label="Mobile"
+            aria-label={t('nav.mobileLabel')}
             className="flex md:hidden items-center gap-1 border-t border-[var(--border-subtle)] py-1.5 overflow-x-auto"
           >
             {navItems.map((item) => {
@@ -142,9 +153,10 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => onNavigate(item.id)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer',
+                    'inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]',
                     active
                       ? 'bg-[var(--accent-primary)]/12 text-[var(--accent-primary)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]',

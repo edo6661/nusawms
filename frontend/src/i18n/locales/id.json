@@ -9,7 +9,8 @@
     "rackMap": "Peta Rak",
     "operations": "Operasional",
     "chaosLab": "Lab Chaos",
-    "comingSoon": "Hadir di scope berikutnya"
+    "primaryLabel": "Navigasi utama",
+    "mobileLabel": "Navigasi seluler"
   },
   "theme": {
     "toggleLabel": "Ubah tema warna",
@@ -22,7 +23,9 @@
   "common": {
     "close": "Tutup",
     "cancel": "Batal",
+    "dismiss": "Tutup notifikasi",
     "retry": "Coba Lagi",
+    "clearFilters": "Reset filter",
     "loading": "Memuat...",
     "empty": "Tidak ada data",
     "pcs": "PCS",
@@ -46,6 +49,10 @@
   "rackMap": {
     "title": "Peta Rak Gudang Visual",
     "description": "Okupansi bin real-time, kesehatan kedaluwarsa FEFO, dan status karantina di WH-JKT.",
+    "quickStartLabel": "Alur demo:",
+    "quickStartInspect": "Klik bin mana pun untuk inspeksi atau stok opname",
+    "quickStartOperations": "Outbound FEFO",
+    "quickStartChaos": "Lab Chaos 50-vs-5",
     "zoneFilter": "Filter zona",
     "legendNormal": "Normal (<70%)",
     "legendWarning": "Peringatan (70–89%)",
@@ -61,7 +68,11 @@
     "batchesCount": "{{count}} batch",
     "holdCount": "{{count}} HOLD",
     "expiredBadge": "{{count}} exp",
-    "nearExpiryBadge": "{{count}} segera"
+    "nearExpiryBadge": "{{count}} segera",
+    "alertCritical": "KRITIS",
+    "alertWarning": "PERINGATAN",
+    "zoneSummary": "{{bins}} bin · rata-rata {{avg}}%",
+    "zoneCriticalCount": "{{count}} kritis"
   },
   "inspector": {
     "title": "Bin {{code}}",
@@ -80,7 +91,7 @@
     "version": "v{{version}}",
     "holdAction": "Tahan (HOLD)",
     "releaseHoldAction": "Lepas ke AVAILABLE",
-    "opnameAction": "Cycle Count",
+    "opnameAction": "Stok Opname",
     "holdSuccess": "Batch {{batchNo}} sekarang berstatus {{status}}.",
     "ledgerTitle": "Riwayat Mutasi Terbaru",
     "noLedger": "Belum ada mutasi stok tercatat pada bin ini.",
@@ -120,7 +131,7 @@
     "description": "Penerimaan putaway, alokasi outbound FEFO, scan & pack, pengiriman, dan buku besar mutasi stok.",
     "tabs": {
       "outbound": "Pesanan Outbound",
-      "ledger": "Stock Ledger"
+      "ledger": "Buku Besar Stok"
     },
     "receive": {
       "openAction": "Terima & Putaway",
@@ -131,10 +142,12 @@
       "locationLabel": "Bin Penyimpanan Tujuan",
       "selectLocation": "Pilih bin tujuan...",
       "locationCapacityHint": "{{available}} PCS tersisa / maks {{max}}",
+      "capacityWarning": "Melebihi sisa kapasitas ({{available}} PCS tersisa di {{code}}).",
       "batchNoLabel": "No. Batch / Lot",
       "qtyLabel": "Jumlah (PCS)",
       "expiryLabel": "Tanggal Kedaluwarsa (WIB)",
       "expiryHint": "Kosongkan untuk barang non-perishable.",
+      "optionalGroup": "Referensi & Catatan Opsional",
       "referenceLabel": "ID Referensi (Opsional)",
       "notesLabel": "Catatan (Opsional)",
       "notesPlaceholder": "mis. Inbound PO-2026-01",
@@ -142,10 +155,12 @@
       "successToast": "Berhasil menerima {{qty}} PCS ke batch {{batchNo}}."
     },
     "opname": {
-      "title": "Cycle Count / Opname",
+      "title": "Stok Opname / Cycle Count",
       "lockVersion": "Versi Kunci",
       "newQtyLabel": "Qty Fisik Baru (PCS)",
       "newQtyHint": "Minimal >= {{reserved}} PCS yang sedang ter-reservasi.",
+      "deltaPreview": "Penyesuaian: {{delta}} PCS",
+      "refreshedBanner": "Diperbarui ke v{{version}} ({{qty}} PCS fisik).",
       "notesLabel": "Alasan Penyesuaian (Opsional)",
       "notesPlaceholder": "mis. Selisih hitung fisik",
       "submit": "Simpan Opname",
@@ -162,6 +177,9 @@
       "qtyLabel": "Qty",
       "addLine": "Tambah Baris SKU",
       "removeLine": "Hapus baris",
+      "fefoTag": "Alokasi Otomatis FEFO",
+      "duplicateSkuWarning": "Baris SKU duplikat terdeteksi; jumlah akan digabungkan saat alokasi.",
+      "overStockWarning": "Jumlah diminta melebihi stok tersedia ({{available}} PCS).",
       "createSubmit": "Alokasi & Buat Pesanan",
       "createSuccessToast": "Pesanan {{orderNo}} dibuat dan dialokasi FEFO.",
       "statusFilter": "Filter status pesanan",
@@ -170,7 +188,8 @@
       "colOrderNo": "No. Pesanan",
       "colStatus": "Status",
       "colItems": "Baris",
-      "colProgress": "Pick / Alok / Minta",
+      "colProgress": "Pemenuhan",
+      "progressBrief": "{{picked}} pack · {{allocated}}/{{requested}} alok",
       "colCreated": "Dibuat (WIB)",
       "colActions": "Aksi",
       "inspectAction": "Inspeksi alokasi",
@@ -186,6 +205,7 @@
       "cancelSuccessToast": "Pesanan {{orderNo}} dibatalkan dan stok dilepas.",
       "cancelConfirmTitle": "Batalkan Pesanan Outbound?",
       "cancelConfirmBody": "Membatalkan {{orderNo}} akan segera melepas seluruh stok ter-reservasi kembali menjadi stok tersedia.",
+      "cancelSummary": "{{allocated}} PCS ter-reservasi pada {{lines}} baris",
       "confirmCancelSubmit": "Ya, Batalkan Pesanan",
       "status": {
         "PENDING": "PENDING",
@@ -193,6 +213,12 @@
         "PICKED": "PICKED",
         "DISPATCHED": "DISPATCHED",
         "CANCELLED": "CANCELLED"
+      },
+      "allocationStatus": {
+        "RESERVED": "TER-RESERVASI",
+        "PICKED": "DIPACKING",
+        "DISPATCHED": "TERKIRIM",
+        "RELEASED": "DILEPAS"
       }
     },
     "ledger": {
@@ -215,7 +241,6 @@
   "chaosLab": {
     "title": "Lab Rekayasa & Chaos",
     "subtitle": "Bukti langsung sistem terdistribusi: penguncian FEFO pesimistis, circuit breaker kurir, dan replay DLQ RabbitMQ.",
-    "pollingBadge": "Polling langsung 2d",
     "cooldownBadge": "Cooldown {{seconds}}d",
     "battle": {
       "title": "Uji Konkurensi 50-vs-5",
@@ -224,6 +249,9 @@
       "ctaCooldown": "Cooldown ({{seconds}}d)",
       "toastSuccess": "Uji Konkurensi selesai: {{succeeded}} berhasil, {{rejected}} ditolak (409).",
       "proofBanner": "Nol oversell & nol deadlock terverifikasi di bawah 50x kontensi paralel.",
+      "proofBannerFailed": "Anomali kontensi terdeteksi: {{oversell}} oversell, {{deadlocks}} deadlock.",
+      "barAllocated": "{{count}} Dialokasi",
+      "barRejected": "{{count}} Ditolak (409)",
       "emptyHint": "Klik tombol di atas untuk menjalankan 50 goroutine paralel terhadap 5 unit tersisa.",
       "metricSucceeded": "Berhasil",
       "metricRejected": "Ditolak (409)",
@@ -235,6 +263,7 @@
     "breaker": {
       "title": "Simulator Circuit Breaker Kurir",
       "description": "Suntikkan error kurir atau latensi 5 detik untuk memicu gobreaker (CLOSED → OPEN) dan pantau pemulihan otomatis 2 menit.",
+      "stateHint": "CLOSED → OPEN aktif setelah error beruntun; klik Uji Kurir untuk menguji transisi state.",
       "probeCta": "Uji Kurir",
       "modeSelectorLabel": "Mode Chaos Kurir",
       "autoRevert": "Pulih otomatis {{time}}",
@@ -244,8 +273,7 @@
       "countRequests": "Permintaan",
       "countSuccesses": "Sukses",
       "countFailures": "Gagal",
-      "countConsecSuccess": "Sukses Beruntun",
-      "countConsecFail": "Gagal Beruntun",
+      "countStreak": "Beruntun (OK / Gagal)",
       "modes": {
         "HEALTHY": "Sehat",
         "ERROR": "Simulasi Error Kurir",
@@ -264,6 +292,7 @@
       "replaySuccess": "Event DLQ {{id}} berhasil di-replay ke Outbox.",
       "previewPayload": "Lihat payload JSON",
       "payloadModalTitle": "Payload Event DLQ",
+      "jsonPayloadHeading": "Payload JSON",
       "empty": "Belum ada dead-letter event. Picu Poison Pill untuk menguji routing DLQ.",
       "colFailedAt": "Waktu Gagal (WIB)",
       "colRoutingKey": "Routing Key / ID",
@@ -276,13 +305,6 @@
         "DISCARDED": "DISCARDED"
       }
     }
-  },
-  "placeholders": {
-    "operationsTitle": "Alur Operasional (S08)",
-    "operationsBody": "UI Terima/Putaway, Outbound FEFO, Scan & Pack, dan Cycle Count akan aktif di Scope S08.",
-    "chaosTitle": "Lab Rekayasa & Chaos (S09)",
-    "chaosBody": "Uji Konkurensi 50-vs-5, Circuit Breaker Kurir, dan Replay DLQ RabbitMQ akan aktif di Scope S09.",
-    "backToRackMap": "Kembali ke Peta Rak"
   },
   "errors": {
     "VALIDATION_ERROR": "Input tidak valid: {{reason}}",

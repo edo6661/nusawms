@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Plus, Send, Trash2 } from 'lucide-react';
+import { AlertTriangle, Plus, Send, Trash2 } from 'lucide-react';
 import type { OutboundOrderDetail } from '../../../types/api';
 import { formatApiError } from '../../../lib/error-i18n';
 import { Button } from '../../../components/ui/Button';
@@ -11,7 +11,7 @@ import { IconButton } from '../../../components/ui/IconButton';
 import { InlineAlert } from '../../../components/ui/InlineAlert';
 import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
-import { useToast } from '../../../components/ui/Toast';
+import { useToast } from '../../../components/ui/useToast';
 import { useCreateOutboundOrder, useProducts } from '../hooks/useOperations';
 import {
   createOutboundSchema,
@@ -27,6 +27,7 @@ interface CreateOutboundModalProps {
 export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutboundModalProps) {
   const { t } = useTranslation();
   const { pushToast } = useToast();
+  const formId = useId();
   const productsQuery = useProducts();
   const createMutation = useCreateOutboundOrder();
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -50,6 +51,8 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
     name: 'items',
   });
 
+  const watchedItems = useWatch({ control, name: 'items' });
+
   useEffect(() => {
     if (open) {
       idempotencyKeyRef.current = crypto.randomUUID();
@@ -58,7 +61,22 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
     }
   }, [open, reset]);
 
-  const products = productsQuery.data ?? [];
+  const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
+
+  const productById = useMemo(
+    () => new Map(products.map((product) => [product.id, product])),
+    [products],
+  );
+
+  const hasDuplicateSku = useMemo(() => {
+    const seen = new Set<string>();
+    for (const item of watchedItems ?? []) {
+      if (!item?.product_id) continue;
+      if (seen.has(item.product_id)) return true;
+      seen.add(item.product_id);
+    }
+    return false;
+  }, [watchedItems]);
 
   const onSubmit = async (values: CreateOutboundFormValues) => {
     setSubmitError(null);
@@ -80,7 +98,7 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
       onCreated?.(order);
       onClose();
     } catch (err) {
-      // Regenerate key after non-network rejection so next corrected submit gets a fresh key
+      // regenerate key after non-network rejection so next corrected submit gets a fresh key
       idempotencyKeyRef.current = crypto.randomUUID();
       setSubmitError(formatApiError(err, t));
     }
@@ -93,64 +111,107 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
       title={t('operations.outbound.createTitle')}
       subtitle={t('operations.outbound.createSubtitle')}
       closeLabel={t('common.close')}
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            loading={createMutation.isPending}
+          >
+            <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {t('operations.outbound.createSubmit')}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {submitError ? <InlineAlert tone="error" message={submitError} /> : null}
 
+        {hasDuplicateSku ? (
+          <div className="flex items-start gap-2 rounded-md border border-[var(--status-warning)]/35 bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning)]">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{t('operations.outbound.duplicateSkuWarning')}</span>
+          </div>
+        ) : null}
+
         <div className="space-y-2.5">
-          {fields.map((field, index) => (
-            <div
-              key={field.id}
-              className="grid grid-cols-[1fr_92px_auto] items-start gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-2.5"
-            >
-              <Select
-                label={index === 0 ? t('operations.outbound.skuLabel') : undefined}
-                aria-label={t('operations.outbound.skuLabel')}
-                autoFocus={index === 0}
-                error={
-                  errors.items?.[index]?.product_id?.message
-                    ? t(errors.items[index].product_id.message)
-                    : undefined
-                }
-                {...register(`items.${index}.product_id`)}
+          {fields.map((field, index) => {
+            const currentItem = watchedItems?.[index];
+            const selectedProduct = currentItem?.product_id
+              ? productById.get(currentItem.product_id)
+              : undefined;
+            const qtyVal = Number(currentItem?.qty_requested ?? 0);
+            const overStock =
+              selectedProduct !== undefined && qtyVal > selectedProduct.total_available;
+
+            return (
+              <div
+                key={field.id}
+                className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-2.5"
               >
-                <option value="">{t('operations.outbound.selectSku')}</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.sku} — {p.name} ({t('operations.outbound.availCount', { count: p.total_available })})
-                  </option>
-                ))}
-              </Select>
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_96px_auto] items-start gap-2">
+                  <Select
+                    label={t('operations.outbound.skuLabel')}
+                    data-autofocus={index === 0 ? 'true' : undefined}
+                    error={
+                      errors.items?.[index]?.product_id?.message
+                        ? t(errors.items[index].product_id.message)
+                        : undefined
+                    }
+                    {...register(`items.${index}.product_id`)}
+                  >
+                    <option value="">{t('operations.outbound.selectSku')}</option>
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.sku} — {p.name} ({t('operations.outbound.availCount', { count: p.total_available })})
+                      </option>
+                    ))}
+                  </Select>
 
-              <Input
-                type="number"
-                min={1}
-                step={1}
-                label={index === 0 ? t('operations.outbound.qtyLabel') : undefined}
-                aria-label={t('operations.outbound.qtyLabel')}
-                className="font-mono tabular-nums"
-                error={
-                  errors.items?.[index]?.qty_requested?.message
-                    ? t(errors.items[index].qty_requested.message)
-                    : undefined
-                }
-                {...register(`items.${index}.qty_requested`)}
-              />
+                  <div className="grid grid-cols-[1fr_auto] sm:contents items-end gap-2">
+                    <Input
+                      type="number"
+                      min={1}
+                      step={1}
+                      label={t('operations.outbound.qtyLabel')}
+                      className="font-mono tabular-nums"
+                      error={
+                        errors.items?.[index]?.qty_requested?.message
+                          ? t(errors.items[index].qty_requested.message)
+                          : undefined
+                      }
+                      {...register(`items.${index}.qty_requested`)}
+                    />
 
-              <div className={index === 0 ? 'pt-5' : 'pt-0.5'}>
-                <IconButton
-                  label={t('operations.outbound.removeLine')}
-                  disabled={fields.length <= 1}
-                  onClick={() => remove(index)}
-                >
-                  <Trash2 className="h-4 w-4 text-[var(--status-critical)]" aria-hidden="true" />
-                </IconButton>
+                    <div className="sm:pt-5">
+                      <IconButton
+                        label={t('operations.outbound.removeLine')}
+                        disabled={fields.length <= 1}
+                        onClick={() => remove(index)}
+                      >
+                        <Trash2 className="h-4 w-4 text-[var(--status-critical)]" aria-hidden="true" />
+                      </IconButton>
+                    </div>
+                  </div>
+                </div>
+
+                {overStock && selectedProduct ? (
+                  <p className="text-[11px] font-medium text-[var(--status-warning)]">
+                    {t('operations.outbound.overStockWarning', {
+                      available: selectedProduct.total_available,
+                    })}
+                  </p>
+                ) : null}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Button
             size="sm"
             variant="secondary"
@@ -159,19 +220,9 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {t('operations.outbound.addLine')}
           </Button>
-          <span className="font-mono text-[10px] text-[var(--text-muted)]">
-            FEFO Auto-Allocation
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">
+            {t('operations.outbound.fefoTag')}
           </span>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="primary" loading={createMutation.isPending}>
-            <Send className="h-4 w-4" aria-hidden="true" />
-            {t('operations.outbound.createSubmit')}
-          </Button>
         </div>
       </form>
     </Dialog>

@@ -4,7 +4,7 @@ import type { OutboundOrderStatus } from '../../../types/api';
 export const orderStatusToneMap: Record<OutboundOrderStatus, BadgeTone> = {
   PENDING: 'neutral',
   ALLOCATED: 'warning',
-  PICKED: 'hold',
+  PICKED: 'accent',
   DISPATCHED: 'normal',
   CANCELLED: 'critical',
 };

@@ -1,15 +1,20 @@
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Gauge, Lock, PackageCheck } from 'lucide-react';
+import { AlertTriangle, Gauge, Lock, PackageCheck, RefreshCw } from 'lucide-react';
 import type { InventorySummary } from '../../../types/api';
+import { formatApiError } from '../../../lib/error-i18n';
+import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
+import { InlineAlert } from '../../../components/ui/InlineAlert';
 import { Skeleton } from '../../../components/ui/Skeleton';
 
 interface KpiStripProps {
   summary?: InventorySummary;
   loading: boolean;
+  error?: unknown;
+  onRetry?: () => void;
 }
 
-export function KpiStrip({ summary, loading }: KpiStripProps) {
+export function KpiStrip({ summary, loading, error, onRetry }: KpiStripProps) {
   const { t } = useTranslation();
 
   if (loading && !summary) {
@@ -22,6 +27,24 @@ export function KpiStrip({ summary, loading }: KpiStripProps) {
             <Skeleton className="h-3 w-32" />
           </Card>
         ))}
+      </div>
+    );
+  }
+
+  if (error && !summary) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--status-critical)]/30 bg-[var(--status-critical-bg)] px-3.5 py-2.5">
+        <InlineAlert
+          tone="error"
+          message={formatApiError(error, t)}
+          className="border-0 bg-transparent p-0"
+        />
+        {onRetry ? (
+          <Button size="sm" variant="secondary" onClick={onRetry}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('common.retry')}
+          </Button>
+        ) : null}
       </div>
     );
   }
