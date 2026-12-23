@@ -57,6 +57,63 @@ func NewNotFoundError(resource, id string) *AppError {
 	}
 }
 
+func NewLocationCapacityExceededError(locationCode string, maxCapacity, currentOccupancy, incomingQty int) *AppError {
+	return &AppError{
+		Code:       ErrCodeLocationCapacityExceeded,
+		Message:    "location capacity exceeded for " + locationCode,
+		HTTPStatus: 409,
+		Details: map[string]any{
+			"location_code":     locationCode,
+			"max_capacity":      maxCapacity,
+			"current_occupancy": currentOccupancy,
+			"incoming_qty":      incomingQty,
+		},
+	}
+}
+
+func NewOptimisticLockConflictError(batchID string, expectedVersion, currentVersion int) *AppError {
+	return &AppError{
+		Code:       ErrCodeOptimisticLockConflict,
+		Message:    "concurrent modification detected for batch",
+		HTTPStatus: 409,
+		Details: map[string]any{
+			"batch_id":         batchID,
+			"expected_version": expectedVersion,
+			"current_version":  currentVersion,
+		},
+	}
+}
+
+func NewInvalidStateTransitionError(resource, currentStatus, targetStatus, reason string) *AppError {
+	details := map[string]any{
+		"resource":       resource,
+		"current_status": currentStatus,
+		"target_status":  targetStatus,
+	}
+	if reason != "" {
+		details["reason"] = reason
+	}
+	return &AppError{
+		Code:       ErrCodeInvalidStateTransition,
+		Message:    "invalid state transition from " + currentStatus + " to " + targetStatus,
+		HTTPStatus: 409,
+		Details:    details,
+	}
+}
+
+func NewQtyBelowReservedError(batchID string, qtyOnHand, qtyReserved int) *AppError {
+	return &AppError{
+		Code:       ErrCodeQtyBelowReserved,
+		Message:    "qty_on_hand cannot be lower than qty_reserved",
+		HTTPStatus: 422,
+		Details: map[string]any{
+			"batch_id":     batchID,
+			"qty_on_hand":  qtyOnHand,
+			"qty_reserved": qtyReserved,
+		},
+	}
+}
+
 func NewInternalError(message string) *AppError {
 	return &AppError{
 		Code:       ErrCodeInternalError,

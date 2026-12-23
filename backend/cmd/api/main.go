@@ -39,14 +39,18 @@ func run() error {
 	defer pool.Close()
 
 	readinessChecker := infrastructure.NewHealthReadinessChecker(pool, cfg.RabbitMQURL)
+	txMgr := repository.NewPostgresTxManager(pool)
 	catalogRepo := repository.NewPostgresCatalogRepository(pool)
 	catalogUC := usecase.NewCatalogUsecase(catalogRepo)
+	inventoryRepo := repository.NewPostgresInventoryRepository(pool)
+	inventoryUC := usecase.NewInventoryUsecase(txMgr, inventoryRepo)
 
 	router := httpdelivery.NewRouter(httpdelivery.RouterDeps{
-		Logger:         logger,
-		CORSOrigins:    cfg.CORSOrigins,
-		HealthHandler:  httpdelivery.NewHealthHandler(readinessChecker),
-		CatalogHandler: httpdelivery.NewCatalogHandler(catalogUC, logger),
+		Logger:           logger,
+		CORSOrigins:      cfg.CORSOrigins,
+		HealthHandler:    httpdelivery.NewHealthHandler(readinessChecker),
+		CatalogHandler:   httpdelivery.NewCatalogHandler(catalogUC, logger),
+		InventoryHandler: httpdelivery.NewInventoryHandler(inventoryUC, logger),
 	})
 
 	srv := &http.Server{

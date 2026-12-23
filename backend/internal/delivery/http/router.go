@@ -9,10 +9,11 @@ import (
 )
 
 type RouterDeps struct {
-	Logger         *slog.Logger
-	CORSOrigins    []string
-	HealthHandler  *HealthHandler
-	CatalogHandler *CatalogHandler
+	Logger           *slog.Logger
+	CORSOrigins      []string
+	HealthHandler    *HealthHandler
+	CatalogHandler   *CatalogHandler
+	InventoryHandler *InventoryHandler
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -36,6 +37,12 @@ func NewRouter(deps RouterDeps) http.Handler {
 		v1.Get("/products", deps.CatalogHandler.ListProducts)
 		v1.Get("/inventory/summary", deps.CatalogHandler.GetInventorySummary)
 		v1.Get("/ledger", deps.CatalogHandler.ListLedger)
+
+		if deps.InventoryHandler != nil {
+			v1.Post("/inventory/receive-putaway", deps.InventoryHandler.ReceivePutaway)
+			v1.Patch("/inventory/batches/{id}/opname", deps.InventoryHandler.Opname)
+			v1.Patch("/inventory/batches/{id}/status", deps.InventoryHandler.UpdateBatchStatus)
+		}
 	})
 
 	return r
