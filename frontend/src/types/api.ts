@@ -231,3 +231,67 @@ export interface CreateOutboundOrderRequest {
     qty_requested: number;
   }>;
 }
+
+export type CourierChaosMode = 'HEALTHY' | 'ERROR' | 'DELAY_5S';
+export type CircuitBreakerState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+export type DeadLetterEventStatus = 'PENDING_REPLAY' | 'REPLAYED' | 'DISCARDED';
+
+export interface BattleTestResult {
+  sku: string;
+  initial_stock: number;
+  total_requests: number;
+  succeeded: number;
+  rejected_conflict: number;
+  final_available: number;
+  oversell: number;
+  deadlocks: number;
+  duration_ms: number;
+  cooldown_seconds: number;
+}
+
+export interface CircuitBreakerCounts {
+  requests: number;
+  total_successes: number;
+  total_failures: number;
+  consecutive_successes: number;
+  consecutive_failures: number;
+}
+
+export interface CircuitBreakerStatus {
+  state: CircuitBreakerState;
+  mode: CourierChaosMode;
+  auto_revert_in_seconds: number;
+  counts: CircuitBreakerCounts;
+}
+
+export interface SetCircuitBreakerModeRequest {
+  mode: CourierChaosMode;
+}
+
+export interface CircuitBreakerProbeResult {
+  tracking_number: string;
+  latency_ms: number;
+  breaker: CircuitBreakerStatus;
+}
+
+export interface PoisonPillResponse {
+  event_id: string;
+  event_type: 'chaos.poison_pill' | string;
+  status: string;
+}
+
+export interface DeadLetterEvent {
+  id: string;
+  original_event_id: string;
+  routing_key: string;
+  payload: unknown;
+  error_reason: string;
+  status: DeadLetterEventStatus;
+  failed_at: string;
+  replayed_at: string | null;
+}
+
+export interface ReplayDlqResponse {
+  dlq_event: DeadLetterEvent;
+  replay_outbox_id: string;
+}

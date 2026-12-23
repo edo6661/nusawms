@@ -212,6 +212,71 @@
       "colReference": "Referensi / Catatan"
     }
   },
+  "chaosLab": {
+    "title": "Lab Rekayasa & Chaos",
+    "subtitle": "Bukti langsung sistem terdistribusi: penguncian FEFO pesimistis, circuit breaker kurir, dan replay DLQ RabbitMQ.",
+    "pollingBadge": "Polling langsung 2d",
+    "cooldownBadge": "Cooldown {{seconds}}d",
+    "battle": {
+      "title": "Uji Konkurensi 50-vs-5",
+      "description": "Mereset SKU-BATTLE-001 ke 5 unit lalu menembakkan 50 permintaan alokasi outbound paralel dengan transaksi PostgreSQL FOR UPDATE.",
+      "cta": "Kirim 50 Order Bersamaan untuk 5 Stok Terakhir",
+      "ctaCooldown": "Cooldown ({{seconds}}d)",
+      "toastSuccess": "Uji Konkurensi selesai: {{succeeded}} berhasil, {{rejected}} ditolak (409).",
+      "proofBanner": "Nol oversell & nol deadlock terverifikasi di bawah 50x kontensi paralel.",
+      "emptyHint": "Klik tombol di atas untuk menjalankan 50 goroutine paralel terhadap 5 unit tersisa.",
+      "metricSucceeded": "Berhasil",
+      "metricRejected": "Ditolak (409)",
+      "metricFinalStock": "Stok Akhir",
+      "metricOversell": "Oversell",
+      "metricDeadlocks": "Deadlock",
+      "metricDuration": "Durasi"
+    },
+    "breaker": {
+      "title": "Simulator Circuit Breaker Kurir",
+      "description": "Suntikkan error kurir atau latensi 5 detik untuk memicu gobreaker (CLOSED → OPEN) dan pantau pemulihan otomatis 2 menit.",
+      "probeCta": "Uji Kurir",
+      "modeSelectorLabel": "Mode Chaos Kurir",
+      "autoRevert": "Pulih otomatis {{time}}",
+      "modeChanged": "Mode kurir diubah ke {{mode}}.",
+      "probeOk": "Uji kurir berhasil ({{tracking}}).",
+      "probeSuccessBanner": "Uji terakhir berhasil: {{tracking}}",
+      "countRequests": "Permintaan",
+      "countSuccesses": "Sukses",
+      "countFailures": "Gagal",
+      "countConsecSuccess": "Sukses Beruntun",
+      "countConsecFail": "Gagal Beruntun",
+      "modes": {
+        "HEALTHY": "Sehat",
+        "ERROR": "Simulasi Error Kurir",
+        "DELAY_5S": "Simulasi Delay 5d"
+      }
+    },
+    "dlq": {
+      "title": "Inspektor & Replay DLQ RabbitMQ",
+      "description": "Picu event poison pill melalui Outbox → RabbitMQ → DLQ, periksa payload JSON, lalu replay dengan aman.",
+      "filterStatus": "Filter status DLQ",
+      "allStatuses": "Semua Status",
+      "poisonCta": "Picu Poison Pill",
+      "poisonCooldown": "Tunggu {{seconds}}d",
+      "poisonQueued": "Poison pill masuk antrean ({{id}}). Pantau tabel DLQ.",
+      "replayCta": "Replay",
+      "replaySuccess": "Event DLQ {{id}} berhasil di-replay ke Outbox.",
+      "previewPayload": "Lihat payload JSON",
+      "payloadModalTitle": "Payload Event DLQ",
+      "empty": "Belum ada dead-letter event. Picu Poison Pill untuk menguji routing DLQ.",
+      "colFailedAt": "Waktu Gagal (WIB)",
+      "colRoutingKey": "Routing Key / ID",
+      "colStatus": "Status",
+      "colErrorReason": "Alasan Error",
+      "colActions": "Aksi",
+      "statuses": {
+        "PENDING_REPLAY": "PENDING_REPLAY",
+        "REPLAYED": "REPLAYED",
+        "DISCARDED": "DISCARDED"
+      }
+    }
+  },
   "placeholders": {
     "operationsTitle": "Alur Operasional (S08)",
     "operationsBody": "UI Terima/Putaway, Outbound FEFO, Scan & Pack, dan Cycle Count akan aktif di Scope S08.",

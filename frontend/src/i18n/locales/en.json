@@ -212,6 +212,71 @@
       "colReference": "Reference / Notes"
     }
   },
+  "chaosLab": {
+    "title": "Engineering & Chaos Lab",
+    "subtitle": "Live distributed-systems proofs: pessimistic FEFO locking, courier circuit breaker, and RabbitMQ DLQ replay.",
+    "pollingBadge": "Live 2s polling",
+    "cooldownBadge": "Cooldown {{seconds}}s",
+    "battle": {
+      "title": "50-vs-5 Concurrency Battle Test",
+      "description": "Resets SKU-BATTLE-001 to 5 units and fires 50 parallel outbound allocation requests inside PostgreSQL FOR UPDATE transactions.",
+      "cta": "Fire 50 Concurrent Orders for Last 5 Items",
+      "ctaCooldown": "Cooldown ({{seconds}}s)",
+      "toastSuccess": "Battle Test complete: {{succeeded}} allocated, {{rejected}} rejected (409).",
+      "proofBanner": "Zero oversell & zero deadlocks verified under 50x parallel contention.",
+      "emptyHint": "Click the button above to launch 50 concurrent goroutines against 5 remaining units.",
+      "metricSucceeded": "Succeeded",
+      "metricRejected": "Rejected (409)",
+      "metricFinalStock": "Final Stock",
+      "metricOversell": "Oversell",
+      "metricDeadlocks": "Deadlocks",
+      "metricDuration": "Duration"
+    },
+    "breaker": {
+      "title": "Courier Circuit Breaker Simulator",
+      "description": "Inject courier faults or 5s latency to trip gobreaker (CLOSED → OPEN) and observe automatic 2-minute fault revert.",
+      "probeCta": "Probe Courier",
+      "modeSelectorLabel": "Courier Chaos Mode",
+      "autoRevert": "Auto-revert {{time}}",
+      "modeChanged": "Courier mode set to {{mode}}.",
+      "probeOk": "Courier probe succeeded ({{tracking}}).",
+      "probeSuccessBanner": "Last probe succeeded: {{tracking}}",
+      "countRequests": "Requests",
+      "countSuccesses": "Successes",
+      "countFailures": "Failures",
+      "countConsecSuccess": "Consec. OK",
+      "countConsecFail": "Consec. Fail",
+      "modes": {
+        "HEALTHY": "Healthy",
+        "ERROR": "Simulate Courier Error",
+        "DELAY_5S": "Simulate 5s Delay"
+      }
+    },
+    "dlq": {
+      "title": "RabbitMQ DLQ Inspector & Replay",
+      "description": "Trigger a malformed poison pill event through Outbox → RabbitMQ → DLQ, inspect its payload, and replay safely.",
+      "filterStatus": "Filter DLQ status",
+      "allStatuses": "All Statuses",
+      "poisonCta": "Trigger Poison Pill",
+      "poisonCooldown": "Wait {{seconds}}s",
+      "poisonQueued": "Poison pill queued ({{id}}). Watch DLQ table.",
+      "replayCta": "Replay",
+      "replaySuccess": "Replayed DLQ event {{id}} into Outbox.",
+      "previewPayload": "Inspect JSON payload",
+      "payloadModalTitle": "DLQ Event Payload",
+      "empty": "No dead-letter events found. Trigger a Poison Pill to test DLQ routing.",
+      "colFailedAt": "Failed At (WIB)",
+      "colRoutingKey": "Routing Key / ID",
+      "colStatus": "Status",
+      "colErrorReason": "Error Reason",
+      "colActions": "Actions",
+      "statuses": {
+        "PENDING_REPLAY": "PENDING_REPLAY",
+        "REPLAYED": "REPLAYED",
+        "DISCARDED": "DISCARDED"
+      }
+    }
+  },
   "placeholders": {
     "operationsTitle": "Operational Workflows (S08)",
     "operationsBody": "Receive/Putaway, Outbound FEFO, Scan & Pack, and Cycle Count UI will be enabled in Scope S08.",
