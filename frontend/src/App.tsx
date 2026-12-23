@@ -6,6 +6,7 @@ import { ToastProvider } from './components/ui/Toast';
 import { Card } from './components/ui/Card';
 import { Button } from './components/ui/Button';
 import { AppShell, type AppRoute } from './components/layout/AppShell';
+import { OperationsView } from './features/operations/components/OperationsView';
 import { RackMapView } from './features/rack-map/components/RackMapView';
 
 function MainContent() {
@@ -15,17 +16,7 @@ function MainContent() {
   return (
     <AppShell route={route} onNavigate={setRoute}>
       {route === 'rack-map' && <RackMapView />}
-      {route === 'operations' && (
-        <Card className="p-8 text-center space-y-3">
-          <h1 className="text-base font-semibold">{t('placeholders.operationsTitle')}</h1>
-          <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
-            {t('placeholders.operationsBody')}
-          </p>
-          <Button variant="secondary" size="sm" onClick={() => setRoute('rack-map')}>
-            {t('placeholders.backToRackMap')}
-          </Button>
-        </Card>
-      )}
+      {route === 'operations' && <OperationsView />}
       {route === 'chaos-lab' && (
         <Card className="p-8 text-center space-y-3">
           <h1 className="text-base font-semibold">{t('placeholders.chaosTitle')}</h1>

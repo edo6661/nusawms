@@ -140,3 +140,94 @@ export interface UpdateBatchStatusRequest {
 export interface UpdateBatchStatusResponse {
   batch: BatchDetail;
 }
+
+export interface ProductSummary {
+  id: string;
+  sku: string;
+  barcode: string;
+  name: string;
+  base_unit: string;
+  min_stock_threshold: number;
+  total_on_hand: number;
+  total_reserved: number;
+  total_available: number;
+}
+
+export interface ReceivePutawayRequest {
+  location_id: string;
+  product_id: string;
+  batch_no: string;
+  expiry_date?: string | null;
+  qty: number;
+  reference_id?: string;
+  notes?: string;
+}
+
+export interface ReceivePutawayResponse {
+  batch: BatchDetail;
+  location_occupancy: number;
+  max_capacity: number;
+}
+
+export interface OpnameRequest {
+  qty_on_hand: number;
+  version: number;
+  notes?: string;
+}
+
+export interface OpnameResponse {
+  batch: BatchDetail;
+  qty_change: number;
+}
+
+export interface OutboundOrderSummary {
+  id: string;
+  order_no: string;
+  status: OutboundOrderStatus;
+  tracking_number: string | null;
+  item_count: number;
+  total_requested: number;
+  total_allocated: number;
+  total_picked: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutboundAllocationDetail {
+  id: string;
+  batch_id: string;
+  batch_no: string;
+  expiry_date: string | null;
+  location_id: string;
+  location_code: string;
+  zone: string;
+  aisle: string;
+  rack: string;
+  bin: string;
+  qty_allocated: number;
+  qty_picked: number;
+  status: OutboundAllocationStatus;
+}
+
+export interface OutboundOrderItemDetail {
+  id: string;
+  product_id: string;
+  sku: string;
+  product_name: string;
+  qty_requested: number;
+  qty_allocated: number;
+  qty_picked: number;
+  allocations: OutboundAllocationDetail[];
+}
+
+export interface OutboundOrderDetail extends OutboundOrderSummary {
+  idempotency_key: string | null;
+  items: OutboundOrderItemDetail[];
+}
+
+export interface CreateOutboundOrderRequest {
+  items: Array<{
+    product_id: string;
+    qty_requested: number;
+  }>;
+}

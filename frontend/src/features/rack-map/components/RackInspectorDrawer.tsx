@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, History, Lock, Package, Unlock } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, History, Lock, Package, PackagePlus, Unlock } from 'lucide-react';
 import type { BatchDetail, ExpiryAlertLevel, LocationRackSummary } from '../../../types/api';
 import { formatDateTimeWIB, formatDateWIB } from '../../../lib/date-wib';
 import { formatApiError } from '../../../lib/error-i18n';
@@ -9,6 +9,8 @@ import { Button } from '../../../components/ui/Button';
 import { Dialog } from '../../../components/ui/Dialog';
 import { InlineAlert } from '../../../components/ui/InlineAlert';
 import { Skeleton } from '../../../components/ui/Skeleton';
+import { OpnameModal } from '../../operations/components/OpnameModal';
+import { ReceivePutawayModal } from '../../operations/components/ReceivePutawayModal';
 import {
   useLocationBatches,
   useLocationLedger,
@@ -41,15 +43,20 @@ export function RackInspectorDrawer({ location, onClose }: RackInspectorDrawerPr
     null,
   );
   const [pendingBatchId, setPendingBatchId] = useState<string | null>(null);
+  const [opnameBatchId, setOpnameBatchId] = useState<string | null>(null);
+  const [receiveOpen, setReceiveOpen] = useState(false);
 
   useEffect(() => {
     setFeedback(null);
     setPendingBatchId(null);
+    setOpnameBatchId(null);
+    setReceiveOpen(false);
   }, [locationId]);
 
   const activeLocation = batchesQuery.data?.location ?? location;
   const batches = batchesQuery.data?.batches ?? [];
   const ledger = ledgerQuery.data ?? [];
+  const opnameBatch = batches.find((b) => b.id === opnameBatchId) ?? null;
 
   const handleToggleStatus = async (batch: BatchDetail) => {
     const targetStatus = batch.status === 'AVAILABLE' ? 'HOLD' : 'AVAILABLE';
@@ -110,9 +117,17 @@ export function RackInspectorDrawer({ location, onClose }: RackInspectorDrawerPr
                 style={{ width: `${Math.min(100, Math.max(0, activeLocation.occupancy_pct))}%` }}
               />
             </div>
-            <p className="mt-1.5 text-[11px] text-[var(--text-muted)] tabular-nums">
-              {t('inspector.availableCapacity', { count: activeLocation.available_capacity })}
-            </p>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                {t('inspector.availableCapacity', { count: activeLocation.available_capacity })}
+              </p>
+              {activeLocation.location_type === 'STORAGE' ? (
+                <Button size="sm" variant="secondary" onClick={() => setReceiveOpen(true)}>
+                  <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('operations.receive.openAction')}
+                </Button>
+              ) : null}
+            </div>
           </div>
 
           {feedback ? <InlineAlert tone={feedback.tone} message={feedback.message} /> : null}
@@ -197,7 +212,15 @@ export function RackInspectorDrawer({ location, onClose }: RackInspectorDrawerPr
                         </div>
                       </div>
 
-                      <div className="flex justify-end">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setOpnameBatchId(batch.id)}
+                        >
+                          <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t('inspector.opnameAction')}
+                        </Button>
                         <Button
                           size="sm"
                           variant={isHold ? 'secondary' : 'danger'}
@@ -268,6 +291,21 @@ export function RackInspectorDrawer({ location, onClose }: RackInspectorDrawerPr
           </section>
         </div>
       ) : null}
+
+      <OpnameModal
+        batch={opnameBatch}
+        locationId={locationId}
+        onClose={() => setOpnameBatchId(null)}
+        onRefreshLatest={async () => {
+          await Promise.all([batchesQuery.refetch(), ledgerQuery.refetch()]);
+        }}
+      />
+
+      <ReceivePutawayModal
+        open={receiveOpen}
+        onClose={() => setReceiveOpen(false)}
+        defaultLocationId={activeLocation?.id}
+      />
     </Dialog>
   );
 }

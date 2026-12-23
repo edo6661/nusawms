@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, ServerCrash } from 'lucide-react';
+import { PackagePlus, RefreshCw, ServerCrash } from 'lucide-react';
 import type { LocationRackSummary } from '../../../types/api';
 import { cn } from '../../../lib/cn';
 import { formatApiError } from '../../../lib/error-i18n';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Skeleton } from '../../../components/ui/Skeleton';
+import { ReceivePutawayModal } from '../../operations/components/ReceivePutawayModal';
 import { useInventorySummary, useLocations } from '../hooks/useRackMap';
 import { KpiStrip } from './KpiStrip';
 import { RackCard } from './RackCard';
@@ -18,6 +19,7 @@ export function RackMapView() {
   const { t } = useTranslation();
   const [selectedZone, setSelectedZone] = useState<(typeof ZONES)[number]>('ALL');
   const [inspectedLocation, setInspectedLocation] = useState<LocationRackSummary | null>(null);
+  const [receiveOpen, setReceiveOpen] = useState(false);
 
   const zoneParam = selectedZone === 'ALL' ? undefined : selectedZone;
   const locationsQuery = useLocations(zoneParam);
@@ -43,25 +45,31 @@ export function RackMapView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('rackMap.zoneFilter')}>
-          {ZONES.map((zone) => {
-            const active = selectedZone === zone;
-            return (
-              <button
-                key={zone}
-                type="button"
-                onClick={() => setSelectedZone(zone)}
-                className={cn(
-                  'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
-                  active
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]',
-                )}
-              >
-                {zone === 'ALL' ? t('common.allZones') : t('common.zone', { zone })}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" onClick={() => setReceiveOpen(true)}>
+            <PackagePlus className="h-4 w-4" aria-hidden="true" />
+            {t('operations.receive.openAction')}
+          </Button>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('rackMap.zoneFilter')}>
+            {ZONES.map((zone) => {
+              const active = selectedZone === zone;
+              return (
+                <button
+                  key={zone}
+                  type="button"
+                  onClick={() => setSelectedZone(zone)}
+                  className={cn(
+                    'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                    active
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]',
+                  )}
+                >
+                  {zone === 'ALL' ? t('common.allZones') : t('common.zone', { zone })}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -143,6 +151,8 @@ export function RackMapView() {
         location={inspectedLocation}
         onClose={() => setInspectedLocation(null)}
       />
+
+      <ReceivePutawayModal open={receiveOpen} onClose={() => setReceiveOpen(false)} />
     </div>
   );
 }
