@@ -57,6 +57,19 @@ const (
 	OutboundOrderStatusCancelled  OutboundOrderStatus = "CANCELLED"
 )
 
+func (s OutboundOrderStatus) IsValid() bool {
+	switch s {
+	case OutboundOrderStatusPending,
+		OutboundOrderStatusAllocated,
+		OutboundOrderStatusPicked,
+		OutboundOrderStatusDispatched,
+		OutboundOrderStatusCancelled:
+		return true
+	default:
+		return false
+	}
+}
+
 type OutboundAllocationStatus string
 
 const (

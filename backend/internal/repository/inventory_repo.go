@@ -246,7 +246,10 @@ func (r *PostgresInventoryRepository) UpdateBatchStatus(
 }
 
 func (r *PostgresInventoryRepository) InsertStockLedger(ctx context.Context, params domain.CreateLedgerEntryParams) error {
-	q := getQuerier(ctx, r.pool)
+	return insertStockLedger(ctx, getQuerier(ctx, r.pool), params)
+}
+
+func insertStockLedger(ctx context.Context, q *sqlcgen.Queries, params domain.CreateLedgerEntryParams) error {
 	var ref pgtype.Text
 	if params.ReferenceID != nil {
 		ref = pgtype.Text{String: *params.ReferenceID, Valid: true}

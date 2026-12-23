@@ -114,6 +114,32 @@ func NewQtyBelowReservedError(batchID string, qtyOnHand, qtyReserved int) *AppEr
 	}
 }
 
+func NewInsufficientStockError(productID, sku string, requested, available int) *AppError {
+	return &AppError{
+		Code:       ErrCodeInsufficientStock,
+		Message:    "available stock is not enough for " + sku,
+		HTTPStatus: 409,
+		Details: map[string]any{
+			"product_id": productID,
+			"sku":        sku,
+			"requested":  requested,
+			"available":  available,
+		},
+	}
+}
+
+func NewCourierUnavailableError(breakerState CircuitBreakerState, mode CourierChaosMode) *AppError {
+	return &AppError{
+		Code:       ErrCodeCourierUnavailable,
+		Message:    "courier service is currently unavailable",
+		HTTPStatus: 503,
+		Details: map[string]any{
+			"breaker_state": string(breakerState),
+			"mode":          string(mode),
+		},
+	}
+}
+
 func NewInternalError(message string) *AppError {
 	return &AppError{
 		Code:       ErrCodeInternalError,

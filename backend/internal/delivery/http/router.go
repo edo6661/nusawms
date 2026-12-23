@@ -14,6 +14,7 @@ type RouterDeps struct {
 	HealthHandler    *HealthHandler
 	CatalogHandler   *CatalogHandler
 	InventoryHandler *InventoryHandler
+	OutboundHandler  *OutboundHandler
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -42,6 +43,15 @@ func NewRouter(deps RouterDeps) http.Handler {
 			v1.Post("/inventory/receive-putaway", deps.InventoryHandler.ReceivePutaway)
 			v1.Patch("/inventory/batches/{id}/opname", deps.InventoryHandler.Opname)
 			v1.Patch("/inventory/batches/{id}/status", deps.InventoryHandler.UpdateBatchStatus)
+		}
+
+		if deps.OutboundHandler != nil {
+			v1.Post("/outbound/orders", deps.OutboundHandler.CreateOrder)
+			v1.Get("/outbound/orders", deps.OutboundHandler.ListOrders)
+			v1.Get("/outbound/orders/{id}", deps.OutboundHandler.GetOrder)
+			v1.Post("/outbound/orders/{id}/pick", deps.OutboundHandler.PickOrder)
+			v1.Post("/outbound/orders/{id}/dispatch", deps.OutboundHandler.DispatchOrder)
+			v1.Post("/outbound/orders/{id}/cancel", deps.OutboundHandler.CancelOrder)
 		}
 	})
 

@@ -44,6 +44,9 @@ func run() error {
 	catalogUC := usecase.NewCatalogUsecase(catalogRepo)
 	inventoryRepo := repository.NewPostgresInventoryRepository(pool)
 	inventoryUC := usecase.NewInventoryUsecase(txMgr, inventoryRepo)
+	courierClient := infrastructure.NewMockCourierClient()
+	outboundRepo := repository.NewPostgresOutboundRepository(pool)
+	outboundUC := usecase.NewOutboundUsecase(txMgr, outboundRepo, courierClient)
 
 	router := httpdelivery.NewRouter(httpdelivery.RouterDeps{
 		Logger:           logger,
@@ -51,6 +54,7 @@ func run() error {
 		HealthHandler:    httpdelivery.NewHealthHandler(readinessChecker),
 		CatalogHandler:   httpdelivery.NewCatalogHandler(catalogUC, logger),
 		InventoryHandler: httpdelivery.NewInventoryHandler(inventoryUC, logger),
+		OutboundHandler:  httpdelivery.NewOutboundHandler(outboundUC, logger),
 	})
 
 	srv := &http.Server{

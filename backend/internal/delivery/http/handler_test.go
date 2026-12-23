@@ -284,3 +284,190 @@ func TestInventoryMutationValidationEnvelopes(t *testing.T) {
 		})
 	}
 }
+
+type stubOutboundRepo struct{}
+
+func (stubOutboundRepo) GetProductBasicByID(_ context.Context, id uuid.UUID) (*domain.ProductBasic, error) {
+	return nil, domain.NewNotFoundError("product", id.String())
+}
+func (stubOutboundRepo) GetOutboundOrderIDByIdempotencyKey(context.Context, string) (uuid.UUID, bool, error) {
+	return uuid.Nil, false, nil
+}
+func (stubOutboundRepo) InsertOutboundOrder(context.Context, string, domain.OutboundOrderStatus, *string) (*domain.OutboundOrderSummary, error) {
+	return &domain.OutboundOrderSummary{}, nil
+}
+func (stubOutboundRepo) LockOutboundOrderForUpdate(_ context.Context, id uuid.UUID) (*domain.OutboundOrderSummary, error) {
+	return nil, domain.NewNotFoundError("outbound_order", id.String())
+}
+func (stubOutboundRepo) UpdateOutboundOrderStatus(context.Context, uuid.UUID, domain.OutboundOrderStatus, *string) error {
+	return nil
+}
+func (stubOutboundRepo) ListOutboundOrders(context.Context, domain.OutboundOrderFilter) ([]domain.OutboundOrderSummary, int64, error) {
+	return []domain.OutboundOrderSummary{}, 0, nil
+}
+func (stubOutboundRepo) GetOutboundOrderDetail(_ context.Context, id uuid.UUID) (*domain.OutboundOrderDetail, error) {
+	return nil, domain.NewNotFoundError("outbound_order", id.String())
+}
+func (stubOutboundRepo) LockFEFOEligibleBatches(context.Context, uuid.UUID) ([]domain.FEFOEligibleBatch, error) {
+	return nil, nil
+}
+func (stubOutboundRepo) InsertOutboundItem(context.Context, uuid.UUID, uuid.UUID, int, int) (uuid.UUID, error) {
+	return uuid.Nil, nil
+}
+func (stubOutboundRepo) InsertOutboundAllocation(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, int, domain.OutboundAllocationStatus) error {
+	return nil
+}
+func (stubOutboundRepo) ReserveBatchStock(context.Context, uuid.UUID, int) (int, error) {
+	return 0, nil
+}
+func (stubOutboundRepo) MarkOrderItemsAndAllocationsPicked(context.Context, uuid.UUID) error {
+	return nil
+}
+func (stubOutboundRepo) ListOrderAllocationsAndLockBatches(context.Context, uuid.UUID) ([]domain.AllocationMutationTarget, error) {
+	return nil, nil
+}
+func (stubOutboundRepo) DispatchBatchStock(context.Context, uuid.UUID, int) (int, error) {
+	return 0, nil
+}
+func (stubOutboundRepo) ReleaseBatchStock(context.Context, uuid.UUID, int) (int, error) {
+	return 0, nil
+}
+func (stubOutboundRepo) UpdateOrderAllocationsStatus(context.Context, uuid.UUID, domain.OutboundAllocationStatus) error {
+	return nil
+}
+func (stubOutboundRepo) InsertOutboxEvent(context.Context, string, uuid.UUID, domain.OutboxEventType, []byte) (uuid.UUID, error) {
+	return uuid.Nil, nil
+}
+func (stubOutboundRepo) InsertStockLedger(context.Context, domain.CreateLedgerEntryParams) error {
+	return nil
+}
+
+type stubCourierClient struct{}
+
+func (stubCourierClient) CreateShipment(context.Context, domain.OutboundOrderSummary) (string, error) {
+	return "NSX-TEST-001", nil
+}
+
+func TestOutboundHandlerValidationAndEnvelope(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	outboundUC := usecase.NewOutboundUsecase(stubTxManager{}, stubOutboundRepo{}, stubCourierClient{})
+	router := NewRouter(RouterDeps{
+		Logger:          logger,
+		CORSOrigins:     []string{"http://localhost:5173"},
+		HealthHandler:   NewHealthHandler(stubReadiness{}),
+		CatalogHandler:  NewCatalogHandler(usecase.NewCatalogUsecase(stubCatalogRepo{}), logger),
+		OutboundHandler: NewOutboundHandler(outboundUC, logger),
+	})
+
+	const validUUID = "11111111-1111-1111-1111-111111111111"
+	const traceID = "99887766554433221100ffeeddccbbaa"
+
+	t.Run("list_orders_ok", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/outbound/orders?status=ALLOCATED&page=1&limit=10", nil)
+		req.Header.Set("X-Trace-Id", traceID)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200 (body: %s)", rec.Code, rec.Body.String())
+		}
+	})
+
+	cases := []struct {
+		name       string
+		method     string
+		path       string
+		body       string
+		wantStatus int
+		wantCode   domain.ErrorCode
+	}{
+		{
+			name:       "create_empty_items",
+			method:     http.MethodPost,
+			path:       "/api/v1/outbound/orders",
+			body:       `{"items":[]}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.ErrCodeValidationError,
+		},
+		{
+			name:       "create_invalid_qty",
+			method:     http.MethodPost,
+			path:       "/api/v1/outbound/orders",
+			body:       `{"items":[{"product_id":"` + validUUID + `","qty_requested":0}]}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.ErrCodeValidationError,
+		},
+		{
+			name:       "list_invalid_status",
+			method:     http.MethodGet,
+			path:       "/api/v1/outbound/orders?status=UNKNOWN",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.ErrCodeValidationError,
+		},
+		{
+			name:       "get_invalid_uuid",
+			method:     http.MethodGet,
+			path:       "/api/v1/outbound/orders/not-a-uuid",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.ErrCodeValidationError,
+		},
+		{
+			name:       "get_not_found",
+			method:     http.MethodGet,
+			path:       "/api/v1/outbound/orders/" + validUUID,
+			wantStatus: http.StatusNotFound,
+			wantCode:   domain.ErrCodeNotFound,
+		},
+		{
+			name:       "pick_not_found",
+			method:     http.MethodPost,
+			path:       "/api/v1/outbound/orders/" + validUUID + "/pick",
+			wantStatus: http.StatusNotFound,
+			wantCode:   domain.ErrCodeNotFound,
+		},
+		{
+			name:       "dispatch_not_found",
+			method:     http.MethodPost,
+			path:       "/api/v1/outbound/orders/" + validUUID + "/dispatch",
+			wantStatus: http.StatusNotFound,
+			wantCode:   domain.ErrCodeNotFound,
+		},
+		{
+			name:       "cancel_invalid_uuid",
+			method:     http.MethodPost,
+			path:       "/api/v1/outbound/orders/bad-id/cancel",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.ErrCodeValidationError,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, bytes.NewBufferString(tc.body))
+			if tc.body != "" {
+				req.Header.Set("Content-Type", "application/json")
+			}
+			req.Header.Set("X-Trace-Id", traceID)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d (body: %s)", rec.Code, tc.wantStatus, rec.Body.String())
+			}
+
+			var env errorEnvelope
+			if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+				t.Fatalf("decode error envelope: %v", err)
+			}
+			if env.Success {
+				t.Fatalf("expected success=false")
+			}
+			if env.Error.Code != tc.wantCode {
+				t.Fatalf("error.code = %s, want %s", env.Error.Code, tc.wantCode)
+			}
+			if env.TraceID != traceID {
+				t.Fatalf("trace_id = %s, want %s", env.TraceID, traceID)
+			}
+		})
+	}
+}
