@@ -128,6 +128,21 @@ func NewInsufficientStockError(productID, sku string, requested, available int) 
 	}
 }
 
+func NewCooldownActiveError(action string, retryAfterSeconds int) *AppError {
+	if retryAfterSeconds < 1 {
+		retryAfterSeconds = 1
+	}
+	return &AppError{
+		Code:       ErrCodeCooldownActive,
+		Message:    "chaos action is on cooldown",
+		HTTPStatus: 429,
+		Details: map[string]any{
+			"action":              action,
+			"retry_after_seconds": retryAfterSeconds,
+		},
+	}
+}
+
 func NewCourierUnavailableError(breakerState CircuitBreakerState, mode CourierChaosMode) *AppError {
 	return &AppError{
 		Code:       ErrCodeCourierUnavailable,

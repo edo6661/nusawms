@@ -17,6 +17,7 @@ type EventUsecase struct {
 	repo      domain.EventRepository
 	publisher domain.EventPublisher
 	logger    *slog.Logger
+	metrics   domain.MetricsRecorder
 }
 
 func NewEventUsecase(
@@ -24,12 +25,18 @@ func NewEventUsecase(
 	repo domain.EventRepository,
 	publisher domain.EventPublisher,
 	logger *slog.Logger,
+	metrics ...domain.MetricsRecorder,
 ) *EventUsecase {
+	var m domain.MetricsRecorder
+	if len(metrics) > 0 {
+		m = metrics[0]
+	}
 	return &EventUsecase{
 		txMgr:     txMgr,
 		repo:      repo,
 		publisher: publisher,
 		logger:    logger,
+		metrics:   m,
 	}
 }
 
@@ -124,7 +131,14 @@ func (u *EventUsecase) HandleDLQMessage(
 	if !json.Valid(payload) {
 		payload = json.RawMessage(`{"raw_invalid_json":true}`)
 	}
-	return u.repo.InsertDeadLetterEvent(ctx, originalEventID, routingKey, payload, errorReason)
+	ev, err := u.repo.InsertDeadLetterEvent(ctx, originalEventID, routingKey, payload, errorReason)
+	if err != nil {
+		return domain.DeadLetterEvent{}, err
+	}
+	if u.metrics != nil {
+		u.metrics.IncDLQEvent()
+	}
+	return ev, nil
 }
 
 func (u *EventUsecase) ListDLQ(ctx context.Context, filter domain.DeadLetterFilter) ([]domain.DeadLetterEvent, int64, error) {

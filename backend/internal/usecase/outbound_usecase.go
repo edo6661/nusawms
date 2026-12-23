@@ -20,17 +20,24 @@ type OutboundUsecase struct {
 	txMgr   domain.TxManager
 	repo    domain.OutboundRepository
 	courier domain.CourierClient
+	metrics domain.MetricsRecorder
 }
 
 func NewOutboundUsecase(
 	txMgr domain.TxManager,
 	repo domain.OutboundRepository,
 	courier domain.CourierClient,
+	metrics ...domain.MetricsRecorder,
 ) *OutboundUsecase {
+	var m domain.MetricsRecorder
+	if len(metrics) > 0 {
+		m = metrics[0]
+	}
 	return &OutboundUsecase{
 		txMgr:   txMgr,
 		repo:    repo,
 		courier: courier,
+		metrics: m,
 	}
 }
 
@@ -114,6 +121,9 @@ func (u *OutboundUsecase) CreateOrder(ctx context.Context, cmd domain.CreateOutb
 					domain.OutboundAllocationStatusReserved,
 				); err != nil {
 					return err
+				}
+				if u.metrics != nil {
+					u.metrics.IncAllocation()
 				}
 
 				availBefore, err := u.repo.ReserveBatchStock(txCtx, b.ID, take)

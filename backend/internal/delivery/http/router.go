@@ -12,6 +12,7 @@ type RouterDeps struct {
 	Logger           *slog.Logger
 	CORSOrigins      []string
 	HealthHandler    *HealthHandler
+	MetricsHandler   http.Handler
 	CatalogHandler   *CatalogHandler
 	InventoryHandler *InventoryHandler
 	OutboundHandler  *OutboundHandler
@@ -32,6 +33,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 	r.Get("/healthz", deps.HealthHandler.Healthz)
 	r.Get("/readyz", deps.HealthHandler.Readyz)
+	if deps.MetricsHandler != nil {
+		r.Handle("/metrics", deps.MetricsHandler)
+	}
 
 	r.Route("/api/v1", func(v1 chi.Router) {
 		v1.Get("/locations", deps.CatalogHandler.ListLocations)
@@ -59,6 +63,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 			v1.Get("/chaos/dlq", deps.ChaosHandler.ListDLQ)
 			v1.Post("/chaos/dlq/poison-pill", deps.ChaosHandler.InjectPoisonPill)
 			v1.Post("/chaos/dlq/{id}/replay", deps.ChaosHandler.ReplayDLQ)
+			v1.Post("/chaos/battle-test", deps.ChaosHandler.RunBattleTest)
+			v1.Get("/chaos/circuit-breaker", deps.ChaosHandler.GetCircuitBreaker)
+			v1.Post("/chaos/circuit-breaker/mode", deps.ChaosHandler.SetCircuitBreakerMode)
+			v1.Post("/chaos/circuit-breaker/probe", deps.ChaosHandler.ProbeCircuitBreaker)
 		}
 	})
 

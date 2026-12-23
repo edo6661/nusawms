@@ -116,6 +116,12 @@ const (
 	CourierChaosModeDelay5S CourierChaosMode = "DELAY_5S"
 )
 
+func (m CourierChaosMode) IsValid() bool {
+	return m == CourierChaosModeHealthy ||
+		m == CourierChaosModeError ||
+		m == CourierChaosModeDelay5S
+}
+
 type CircuitBreakerState string
 
 const (

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	httpdelivery "github.com/nusawms/wms-backend/internal/delivery/http"
+	"github.com/nusawms/wms-backend/internal/domain"
 	"github.com/nusawms/wms-backend/internal/infrastructure"
 	"github.com/nusawms/wms-backend/internal/repository"
 	"github.com/nusawms/wms-backend/internal/usecase"
@@ -50,17 +51,21 @@ func run() error {
 		}
 	}()
 
+	metrics := infrastructure.NewMetrics()
 	readinessChecker := infrastructure.NewHealthReadinessChecker(pool, cfg.RabbitMQURL)
 	txMgr := repository.NewPostgresTxManager(pool)
 	catalogRepo := repository.NewPostgresCatalogRepository(pool)
 	catalogUC := usecase.NewCatalogUsecase(catalogRepo)
 	inventoryRepo := repository.NewPostgresInventoryRepository(pool)
 	inventoryUC := usecase.NewInventoryUsecase(txMgr, inventoryRepo)
-	courierClient := infrastructure.NewMockCourierClient()
+	courierClient := infrastructure.NewMockCourierClient(metrics)
 	outboundRepo := repository.NewPostgresOutboundRepository(pool)
-	outboundUC := usecase.NewOutboundUsecase(txMgr, outboundRepo, courierClient)
+	outboundUC := usecase.NewOutboundUsecase(txMgr, outboundRepo, courierClient, metrics)
 	eventRepo := repository.NewPostgresEventRepository(pool)
-	eventsUC := usecase.NewEventUsecase(txMgr, eventRepo, rmqClient, logger)
+	eventsUC := usecase.NewEventUsecase(txMgr, eventRepo, rmqClient, logger, metrics)
+	cooldownGuard := infrastructure.NewInMemoryCooldownGuard(domain.ChaosCooldownSeconds * time.Second)
+	chaosRepo := repository.NewPostgresChaosRepository(pool)
+	chaosUC := usecase.NewChaosUsecase(txMgr, chaosRepo, outboundUC, eventsUC, courierClient, cooldownGuard)
 
 	workerCtx, cancelWorkers := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
@@ -91,10 +96,11 @@ func run() error {
 		Logger:           logger,
 		CORSOrigins:      cfg.CORSOrigins,
 		HealthHandler:    httpdelivery.NewHealthHandler(readinessChecker),
+		MetricsHandler:   metrics.Handler(),
 		CatalogHandler:   httpdelivery.NewCatalogHandler(catalogUC, logger),
 		InventoryHandler: httpdelivery.NewInventoryHandler(inventoryUC, logger),
 		OutboundHandler:  httpdelivery.NewOutboundHandler(outboundUC, logger),
-		ChaosHandler:     httpdelivery.NewChaosHandler(eventsUC, logger),
+		ChaosHandler:     httpdelivery.NewChaosHandler(eventsUC, logger, chaosUC),
 	})
 
 	srv := &http.Server{

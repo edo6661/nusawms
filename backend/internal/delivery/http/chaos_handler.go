@@ -1,6 +1,7 @@
 package httpdelivery
 
 import (
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -13,12 +14,18 @@ import (
 
 type ChaosHandler struct {
 	eventsUC *usecase.EventUsecase
+	chaosUC  *usecase.ChaosUsecase
 	logger   *slog.Logger
 }
 
-func NewChaosHandler(eventsUC *usecase.EventUsecase, logger *slog.Logger) *ChaosHandler {
+func NewChaosHandler(eventsUC *usecase.EventUsecase, logger *slog.Logger, chaosUC ...*usecase.ChaosUsecase) *ChaosHandler {
+	var c *usecase.ChaosUsecase
+	if len(chaosUC) > 0 {
+		c = chaosUC[0]
+	}
 	return &ChaosHandler{
 		eventsUC: eventsUC,
+		chaosUC:  c,
 		logger:   logger,
 	}
 }
@@ -60,12 +67,71 @@ func (h *ChaosHandler) ListDLQ(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ChaosHandler) InjectPoisonPill(w http.ResponseWriter, r *http.Request) {
-	res, err := h.eventsUC.InjectPoisonPill(r.Context())
+	var (
+		res domain.PoisonPillAccepted
+		err error
+	)
+	if h.chaosUC != nil {
+		res, err = h.chaosUC.InjectPoisonPill(r.Context())
+	} else {
+		res, err = h.eventsUC.InjectPoisonPill(r.Context())
+	}
 	if err != nil {
 		WriteError(w, r, h.logger, err)
 		return
 	}
 	WriteJSON(w, r, http.StatusAccepted, res)
+}
+
+func (h *ChaosHandler) RunBattleTest(w http.ResponseWriter, r *http.Request) {
+	res, err := h.chaosUC.RunBattleTest(r.Context())
+	if err != nil {
+		WriteError(w, r, h.logger, err)
+		return
+	}
+	WriteJSON(w, r, http.StatusOK, res)
+}
+
+func (h *ChaosHandler) GetCircuitBreaker(w http.ResponseWriter, r *http.Request) {
+	WriteJSON(w, r, http.StatusOK, h.chaosUC.GetCircuitBreakerStatus())
+}
+
+type setCircuitBreakerModeRequest struct {
+	Mode string `json:"mode"`
+}
+
+func (h *ChaosHandler) SetCircuitBreakerMode(w http.ResponseWriter, r *http.Request) {
+	var req setCircuitBreakerModeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, r, h.logger, domain.NewValidationError("invalid request body", map[string]any{
+			"reason": "malformed json",
+		}))
+		return
+	}
+
+	mode := domain.CourierChaosMode(strings.TrimSpace(req.Mode))
+	if !mode.IsValid() {
+		WriteError(w, r, h.logger, domain.NewValidationError("invalid courier chaos mode", map[string]any{
+			"fields": map[string]string{"mode": "must be HEALTHY, ERROR, or DELAY_5S"},
+		}))
+		return
+	}
+
+	status, err := h.chaosUC.SetCircuitBreakerMode(mode)
+	if err != nil {
+		WriteError(w, r, h.logger, err)
+		return
+	}
+	WriteJSON(w, r, http.StatusOK, status)
+}
+
+func (h *ChaosHandler) ProbeCircuitBreaker(w http.ResponseWriter, r *http.Request) {
+	res, err := h.chaosUC.ProbeCircuitBreaker(r.Context())
+	if err != nil {
+		WriteError(w, r, h.logger, err)
+		return
+	}
+	WriteJSON(w, r, http.StatusOK, res)
 }
 
 func (h *ChaosHandler) ReplayDLQ(w http.ResponseWriter, r *http.Request) {
