@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: nusawms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nusawms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-nusawms}
+      TZ: Asia/Jakarta
+      PGTZ: Asia/Jakarta
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nusawms} -d ${POSTGRES_DB:-nusawms}"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - nusawms-net
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    container_name: nusawms-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-nusawms}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS is required}
+      TZ: Asia/Jakarta
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - rabbitmq_data:/var/lib/rabbitmq
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - nusawms-net
+
+  wms-backend:
+    image: ghcr.io/${GHCR_OWNER:?GHCR_OWNER is required}/nusawms-backend:${IMAGE_TAG:-latest}
+    container_name: nusawms-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      TZ: Asia/Jakarta
+      BACKEND_PORT: 8080
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL is required}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      READ_TIMEOUT_SECONDS: ${READ_TIMEOUT_SECONDS:-10}
+      WRITE_TIMEOUT_SECONDS: ${WRITE_TIMEOUT_SECONDS:-15}
+      SHUTDOWN_TIMEOUT_SECONDS: ${SHUTDOWN_TIMEOUT_SECONDS:-15}
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - nusawms-net
+
+  wms-frontend:
+    image: ghcr.io/${GHCR_OWNER:?GHCR_OWNER is required}/nusawms-frontend:${IMAGE_TAG:-latest}
+    container_name: nusawms-frontend
+    restart: unless-stopped
+    depends_on:
+      wms-backend:
+        condition: service_healthy
+    ports:
+      - "${APP_BIND_HOST:-127.0.0.1}:${APP_BIND_PORT:-8088}:80"
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - nusawms-net
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+
+networks:
+  nusawms-net:
+    driver: bridge
