@@ -15,6 +15,7 @@ type RouterDeps struct {
 	CatalogHandler   *CatalogHandler
 	InventoryHandler *InventoryHandler
 	OutboundHandler  *OutboundHandler
+	ChaosHandler     *ChaosHandler
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -52,6 +53,12 @@ func NewRouter(deps RouterDeps) http.Handler {
 			v1.Post("/outbound/orders/{id}/pick", deps.OutboundHandler.PickOrder)
 			v1.Post("/outbound/orders/{id}/dispatch", deps.OutboundHandler.DispatchOrder)
 			v1.Post("/outbound/orders/{id}/cancel", deps.OutboundHandler.CancelOrder)
+		}
+
+		if deps.ChaosHandler != nil {
+			v1.Get("/chaos/dlq", deps.ChaosHandler.ListDLQ)
+			v1.Post("/chaos/dlq/poison-pill", deps.ChaosHandler.InjectPoisonPill)
+			v1.Post("/chaos/dlq/{id}/replay", deps.ChaosHandler.ReplayDLQ)
 		}
 	})
 

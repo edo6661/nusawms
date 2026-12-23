@@ -102,6 +102,12 @@ const (
 	DeadLetterEventStatusDiscarded     DeadLetterEventStatus = "DISCARDED"
 )
 
+func (s DeadLetterEventStatus) IsValid() bool {
+	return s == DeadLetterEventStatusPendingReplay ||
+		s == DeadLetterEventStatusReplayed ||
+		s == DeadLetterEventStatusDiscarded
+}
+
 type CourierChaosMode string
 
 const (

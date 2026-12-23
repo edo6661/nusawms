@@ -471,3 +471,108 @@ func TestOutboundHandlerValidationAndEnvelope(t *testing.T) {
 		})
 	}
 }
+
+type stubEventRepo struct{}
+
+func (stubEventRepo) ClaimPendingOutboxEvents(context.Context, int) ([]domain.OutboxEvent, error) {
+	return nil, nil
+}
+func (stubEventRepo) MarkOutboxEventPublished(context.Context, uuid.UUID) error { return nil }
+func (stubEventRepo) RecordOutboxEventFailure(context.Context, uuid.UUID, int) error {
+	return nil
+}
+func (stubEventRepo) InsertOutboxEvent(context.Context, string, uuid.UUID, domain.OutboxEventType, json.RawMessage) (uuid.UUID, error) {
+	return uuid.New(), nil
+}
+func (stubEventRepo) InsertProcessedEvent(context.Context, uuid.UUID, string) (bool, error) {
+	return true, nil
+}
+func (stubEventRepo) InsertDeadLetterEvent(context.Context, uuid.UUID, string, json.RawMessage, string) (domain.DeadLetterEvent, error) {
+	return domain.DeadLetterEvent{}, nil
+}
+func (stubEventRepo) ListDeadLetterEvents(context.Context, domain.DeadLetterFilter) ([]domain.DeadLetterEvent, int64, error) {
+	return nil, 0, nil
+}
+func (stubEventRepo) GetDeadLetterEventForUpdate(_ context.Context, id uuid.UUID) (domain.DeadLetterEvent, error) {
+	return domain.DeadLetterEvent{}, domain.NewNotFoundError("dead_letter_event", id.String())
+}
+func (stubEventRepo) MarkDeadLetterEventReplayed(context.Context, uuid.UUID) (domain.DeadLetterEvent, error) {
+	return domain.DeadLetterEvent{}, nil
+}
+
+func TestChaosHandlerValidationAndEnvelope(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	eventsUC := usecase.NewEventUsecase(stubTxManager{}, stubEventRepo{}, nil, logger)
+	router := NewRouter(RouterDeps{
+		Logger:        logger,
+		HealthHandler: NewHealthHandler(stubReadiness{}),
+		ChaosHandler:  NewChaosHandler(eventsUC, logger),
+	})
+
+	validUUID := uuid.NewString()
+	traceID := "4bf92f3577b34da6a3ce929d0e0e4736"
+
+	cases := []struct {
+		name       string
+		method     string
+		path       string
+		wantStatus int
+		wantCode   domain.ErrorCode
+	}{
+		{
+			name:       "list_dlq_invalid_status",
+			method:     http.MethodGet,
+			path:       "/api/v1/chaos/dlq?status=INVALID",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.ErrCodeValidationError,
+		},
+		{
+			name:       "list_dlq_invalid_limit",
+			method:     http.MethodGet,
+			path:       "/api/v1/chaos/dlq?limit=500",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.ErrCodeValidationError,
+		},
+		{
+			name:       "replay_dlq_invalid_uuid",
+			method:     http.MethodPost,
+			path:       "/api/v1/chaos/dlq/not-a-uuid/replay",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.ErrCodeValidationError,
+		},
+		{
+			name:       "replay_dlq_not_found",
+			method:     http.MethodPost,
+			path:       "/api/v1/chaos/dlq/" + validUUID + "/replay",
+			wantStatus: http.StatusNotFound,
+			wantCode:   domain.ErrCodeNotFound,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			req.Header.Set("X-Trace-Id", traceID)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d (body: %s)", rec.Code, tc.wantStatus, rec.Body.String())
+			}
+
+			var env errorEnvelope
+			if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+				t.Fatalf("decode error envelope: %v", err)
+			}
+			if env.Success {
+				t.Fatalf("expected success=false")
+			}
+			if env.Error.Code != tc.wantCode {
+				t.Fatalf("error.code = %s, want %s", env.Error.Code, tc.wantCode)
+			}
+			if env.TraceID != traceID {
+				t.Fatalf("trace_id = %s, want %s", env.TraceID, traceID)
+			}
+		})
+	}
+}

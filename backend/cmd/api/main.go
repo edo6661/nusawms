@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
+	"time"
 
 	httpdelivery "github.com/nusawms/wms-backend/internal/delivery/http"
 	"github.com/nusawms/wms-backend/internal/infrastructure"
@@ -38,6 +40,16 @@ func run() error {
 	}
 	defer pool.Close()
 
+	rmqClient, err := infrastructure.NewRabbitMQClient(cfg.RabbitMQURL, logger)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := rmqClient.Close(); closeErr != nil {
+			logger.Warn("rabbitmq close error", slog.Any("error", closeErr))
+		}
+	}()
+
 	readinessChecker := infrastructure.NewHealthReadinessChecker(pool, cfg.RabbitMQURL)
 	txMgr := repository.NewPostgresTxManager(pool)
 	catalogRepo := repository.NewPostgresCatalogRepository(pool)
@@ -47,6 +59,33 @@ func run() error {
 	courierClient := infrastructure.NewMockCourierClient()
 	outboundRepo := repository.NewPostgresOutboundRepository(pool)
 	outboundUC := usecase.NewOutboundUsecase(txMgr, outboundRepo, courierClient)
+	eventRepo := repository.NewPostgresEventRepository(pool)
+	eventsUC := usecase.NewEventUsecase(txMgr, eventRepo, rmqClient, logger)
+
+	workerCtx, cancelWorkers := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		rmqClient.RunOutboxPoller(workerCtx, eventsUC, 500*time.Millisecond, 20, 5)
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err := rmqClient.RunInboxConsumer(workerCtx, eventsUC, 3, 100*time.Millisecond); err != nil {
+			logger.Error("inbox consumer stopped with error", slog.Any("error", err))
+		}
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err := rmqClient.RunDLQConsumer(workerCtx, eventsUC); err != nil {
+			logger.Error("dlq consumer stopped with error", slog.Any("error", err))
+		}
+	}()
 
 	router := httpdelivery.NewRouter(httpdelivery.RouterDeps{
 		Logger:           logger,
@@ -55,6 +94,7 @@ func run() error {
 		CatalogHandler:   httpdelivery.NewCatalogHandler(catalogUC, logger),
 		InventoryHandler: httpdelivery.NewInventoryHandler(inventoryUC, logger),
 		OutboundHandler:  httpdelivery.NewOutboundHandler(outboundUC, logger),
+		ChaosHandler:     httpdelivery.NewChaosHandler(eventsUC, logger),
 	})
 
 	srv := &http.Server{
@@ -80,6 +120,8 @@ func run() error {
 
 	select {
 	case err := <-errCh:
+		cancelWorkers()
+		wg.Wait()
 		return err
 	case sig := <-sigCh:
 		logger.Info("shutdown signal received", slog.String("signal", sig.String()))
@@ -89,8 +131,13 @@ func run() error {
 	defer cancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
+		cancelWorkers()
+		wg.Wait()
 		return fmt.Errorf("graceful shutdown: %w", err)
 	}
-	logger.Info("nusawms api server stopped cleanly")
+
+	cancelWorkers()
+	wg.Wait()
+	logger.Info("nusawms api server and workers stopped cleanly")
 	return nil
 }
