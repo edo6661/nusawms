@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS dead_letter_events;
+DROP TABLE IF EXISTS processed_events;
+DROP TABLE IF EXISTS outbox_events;
+DROP TABLE IF EXISTS outbound_allocations;
+DROP TABLE IF EXISTS outbound_items;
+DROP TABLE IF EXISTS outbound_orders;
+DROP TABLE IF EXISTS stock_ledger;
+DROP TABLE IF EXISTS inventory_batches;
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS locations;

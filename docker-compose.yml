@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: nusawms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nusawms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nusawms_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-nusawms}
+      TZ: Asia/Jakarta
+      PGTZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nusawms} -d ${POSTGRES_DB:-nusawms}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    container_name: nusawms-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-nusawms}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-nusawms_dev_pass}
+      TZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+    volumes:
+      - ./deploy/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - rabbitmq_data:/var/lib/rabbitmq
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  wms-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nusawms-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      TZ: Asia/Jakarta
+      BACKEND_PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-nusawms}:${POSTGRES_PASSWORD:-nusawms_dev_pass}@postgres:5432/${POSTGRES_DB:-nusawms}?sslmode=disable&TimeZone=Asia/Jakarta
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-nusawms}:${RABBITMQ_DEFAULT_PASS:-nusawms_dev_pass}@rabbitmq:5672/
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  wms-frontend:
+    image: nginx:alpine
+    container_name: nusawms-frontend
+    restart: unless-stopped
+    profiles: ["full"]
+    depends_on:
+      wms-backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
+    mem_limit: 64m
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
