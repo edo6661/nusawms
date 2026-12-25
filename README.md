@@ -2,6 +2,8 @@
 
 NusaWMS is a portfolio-grade Warehouse Management System (`WH-JKT`) built with **Go 1.26**, **PostgreSQL 17**, **RabbitMQ 4**, and **React 19 + TypeScript**. It demonstrates deterministic FEFO inventory allocation under burst concurrency, transactional outbox/inbox event reliability, circuit-breaker resilience, and a zero-friction interactive **Visual Rack Map** & **Chaos Lab**.
 
+**Live demo:** [wms.edawg.my.id](https://wms.edawg.my.id) (no login required, data resets daily)
+
 ## Architecture
 
 ```mermaid
