@@ -103,3 +103,19 @@ cd frontend && npm run typecheck && npm run lint && npm run i18n:check && npm ru
 # Production Compose validation
 docker compose -f deploy/docker-compose.prod.yml --env-file .env.prod.example config -q
 ```
+
+## Screenshots
+
+| Visual Rack Map (Light) | Visual Rack Map (Dark) |
+| :---: | :---: |
+| ![Rack Map Light](docs/screenshots/rack-map-light.png) | ![Rack Map Dark](docs/screenshots/rack-map-dark.png) |
+
+| Operational Workflows | Chaos & Resilience Lab | Mobile Rack Map (`375px`) |
+| :---: | :---: | :---: |
+| ![Operations](docs/screenshots/operations.png) | ![Chaos Lab](docs/screenshots/chaos-lab.png) | ![Mobile Rack Map](docs/screenshots/mobile-rack-map.png) |
+
+## License & Security
+
+- **License:** [All Rights Reserved — Portfolio & Review Only](LICENSE)
+- **Security Policy:** See [SECURITY.md](SECURITY.md)
+
