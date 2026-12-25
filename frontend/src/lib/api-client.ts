@@ -2,6 +2,10 @@ import type { ApiErrorEnvelope, ApiSuccessEnvelope, PaginationMeta } from '../ty
 
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) || '/api/v1';
 
+export function getBackendRootUrl(): string {
+  return BASE_URL.replace(/\/api\/v1\/?$/, '');
+}
+
 export class ApiClientError extends Error {
   readonly code: string;
   readonly status: number;

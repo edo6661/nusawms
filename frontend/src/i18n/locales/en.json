@@ -44,7 +44,33 @@
     "nearExpiryAlerts": "Near-Expiry Alerts",
     "expiredSub": "{{count}} expired",
     "reservedUnits": "Reserved Units",
-    "reservedSub": "Locked for outbound FEFO"
+    "reservedSub": "Locked for outbound FEFO",
+    "actionCapacity": "Open capacity breakdown by zone and bin",
+    "actionHoldFilter": "Toggle quick filter for bins with HOLD batches",
+    "actionExpiryFilter": "Toggle quick filter for bins with expiry alerts",
+    "actionReserved": "Inspect active outbound orders locking stock",
+    "capacityDrawer": {
+      "title": "Capacity Utilization Breakdown",
+      "subtitle": "Warehouse-wide occupancy by zone and highest-load bins.",
+      "warehouseSummary": "Warehouse Occupancy",
+      "byZoneTitle": "Utilization by Zone",
+      "zoneBins": "{{count}} bins",
+      "rankedBinsTitle": "Bins Ranked by Occupancy",
+      "inspectHint": "Click a bin to inspect",
+      "empty": "No warehouse bins found."
+    },
+    "reservedDrawer": {
+      "title": "Reserved Units & Active Outbound",
+      "subtitle": "Outbound orders currently locking inventory via FEFO allocation.",
+      "totalUnitsLabel": "Reserved Units",
+      "activeOrdersLabel": "Active Orders",
+      "listTitle": "Active Orders (ALLOCATED / PICKED)",
+      "inspectHint": "Click an order to inspect",
+      "orderMeta": "{{lines}} line(s) · {{created}}",
+      "reservedLabel": "reserved",
+      "empty": "No active outbound orders are currently locking stock.",
+      "openOperations": "Open Operations"
+    }
   },
   "rackMap": {
     "title": "Visual Warehouse Rack Map",
@@ -60,6 +86,10 @@
     "legendHold": "Has HOLD",
     "legendExpiry": "Near-Expiry / Expired",
     "emptyBins": "No storage bins match the selected filter.",
+    "emptyHoldBins": "No storage bins currently contain batches on HOLD.",
+    "emptyExpiryBins": "No storage bins currently have near-expiry or expired batches.",
+    "activeFilterHold": "Showing bins with HOLD batches ({{count}} matched)",
+    "activeFilterExpiry": "Showing bins with near-expiry or expired batches ({{count}} matched)",
     "loadErrorTitle": "Unable to reach warehouse API",
     "loadErrorBody": "Verify the backend server is running and reachable, then retry.",
     "typeStorage": "STORAGE",
@@ -242,6 +272,8 @@
   "chaosLab": {
     "title": "Engineering & Chaos Lab",
     "subtitle": "Live distributed-systems proofs: pessimistic FEFO locking, courier circuit breaker, and RabbitMQ DLQ replay.",
+    "metricsLink": "Prometheus /metrics",
+    "metricsAriaLabel": "Open live Prometheus /metrics endpoint in a new tab",
     "cooldownBadge": "Cooldown {{seconds}}s",
     "battle": {
       "title": "50-vs-5 Concurrency Battle Test",

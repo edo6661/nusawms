@@ -26,6 +26,7 @@ function MainContent() {
       {
         view: nextRoute === 'rack-map' ? null : nextRoute,
         zone: null,
+        filter: null,
         tab: null,
         status: null,
         page: null,

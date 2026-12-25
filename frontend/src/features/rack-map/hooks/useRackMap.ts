@@ -6,6 +6,7 @@ import {
   fetchLocations,
   updateBatchStatus,
 } from '../api/rackMapApi';
+import { fetchOutboundOrders } from '../../operations/api/operationsApi';
 import type { BatchStatus } from '../../../types/api';
 
 export const rackMapKeys = {
@@ -13,13 +14,33 @@ export const rackMapKeys = {
   summary: ['inventory-summary'] as const,
   batches: (locationId: string) => ['location-batches', locationId] as const,
   ledger: (locationId: string) => ['location-ledger', locationId] as const,
+  reservedOrders: ['outbound-orders', 'RESERVED_ACTIVE'] as const,
 };
 
-export function useLocations(zone?: string) {
+export function useLocations(zone?: string, enabled = true) {
   return useQuery({
     queryKey: rackMapKeys.locations(zone),
     queryFn: () => fetchLocations(zone),
-    refetchInterval: 2000,
+    enabled,
+    refetchInterval: enabled ? 2000 : false,
+  });
+}
+
+export function useReservedOutboundOrders(enabled: boolean) {
+  return useQuery({
+    queryKey: rackMapKeys.reservedOrders,
+    queryFn: async () => {
+      const [allocated, picked] = await Promise.all([
+        fetchOutboundOrders({ status: 'ALLOCATED', page: 1, limit: 100 }),
+        fetchOutboundOrders({ status: 'PICKED', page: 1, limit: 100 }),
+      ]);
+      return [...allocated.data, ...picked.data].sort(
+        (a, b) =>
+          b.total_allocated - a.total_allocated || b.created_at.localeCompare(a.created_at),
+      );
+    },
+    enabled,
+    refetchInterval: enabled ? 2000 : false,
   });
 }
 

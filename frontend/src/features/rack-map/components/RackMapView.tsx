@@ -8,6 +8,7 @@ import {
   RefreshCw,
   RotateCcw,
   ServerCrash,
+  ShieldAlert,
 } from 'lucide-react';
 import type { LocationRackSummary } from '../../../types/api';
 import type { AppRoute } from '../../../components/layout/AppShell';
@@ -18,11 +19,14 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Skeleton } from '../../../components/ui/Skeleton';
+import { OutboundDetailDrawer } from '../../operations/components/OutboundDetailDrawer';
 import { ReceivePutawayModal } from '../../operations/components/ReceivePutawayModal';
 import { useInventorySummary, useLocations } from '../hooks/useRackMap';
-import { KpiStrip } from './KpiStrip';
+import { CapacityBreakdownDrawer } from './CapacityBreakdownDrawer';
+import { KpiStrip, type RackQuickFilter } from './KpiStrip';
 import { RackCard } from './RackCard';
 import { RackInspectorDrawer } from './RackInspectorDrawer';
+import { ReservedUnitsDrawer } from './ReservedUnitsDrawer';
 
 const ZONES = ['ALL', 'ZN-A', 'ZN-B', 'ZN-C'] as const;
 type ZoneFilter = (typeof ZONES)[number];
@@ -34,6 +38,13 @@ function parseZone(raw: string | null): ZoneFilter {
   return 'ALL';
 }
 
+function parseQuickFilter(raw: string | null): RackQuickFilter | null {
+  if (raw === 'hold' || raw === 'expiry') {
+    return raw;
+  }
+  return null;
+}
+
 interface RackMapViewProps {
   onNavigate?: (route: AppRoute) => void;
 }
@@ -42,26 +53,62 @@ export function RackMapView({ onNavigate }: RackMapViewProps) {
   const { t } = useTranslation();
   const [params, updateParams] = useUrlSearchParams();
   const selectedZone = parseZone(params.get('zone'));
+  const activeFilter = parseQuickFilter(params.get('filter'));
+
   const [inspectedLocation, setInspectedLocation] = useState<LocationRackSummary | null>(null);
   const [receiveOpen, setReceiveOpen] = useState(false);
+  const [capacityDrawerOpen, setCapacityDrawerOpen] = useState(false);
+  const [reservedDrawerOpen, setReservedDrawerOpen] = useState(false);
+  const [inspectedOrderId, setInspectedOrderId] = useState<string | null>(null);
 
   const zoneParam = selectedZone === 'ALL' ? undefined : selectedZone;
   const locationsQuery = useLocations(zoneParam);
   const summaryQuery = useInventorySummary();
 
+  const filteredLocations = useMemo(() => {
+    const items = locationsQuery.data ?? [];
+    if (activeFilter === 'hold') {
+      return items.filter((loc) => loc.hold_batch_count > 0);
+    }
+    if (activeFilter === 'expiry') {
+      return items.filter((loc) => loc.expired_count > 0 || loc.near_expiry_count > 0);
+    }
+    return items;
+  }, [locationsQuery.data, activeFilter]);
+
   const groupedByZone = useMemo(() => {
     const groups = new Map<string, LocationRackSummary[]>();
-    for (const loc of locationsQuery.data ?? []) {
+    for (const loc of filteredLocations) {
       const list = groups.get(loc.zone) ?? [];
       list.push(loc);
       groups.set(loc.zone, list);
     }
     return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [locationsQuery.data]);
+  }, [filteredLocations]);
 
   const setZone = (zone: ZoneFilter) => {
     updateParams({ zone: zone === 'ALL' ? null : zone });
   };
+
+  const toggleQuickFilter = (filter: RackQuickFilter) => {
+    updateParams({ filter: activeFilter === filter ? null : filter });
+  };
+
+  const clearQuickFilter = () => {
+    updateParams({ filter: null });
+  };
+
+  const clearAllFilters = () => {
+    updateParams({ zone: null, filter: null });
+  };
+
+  const hasAnyFilter = selectedZone !== 'ALL' || activeFilter !== null;
+  const emptyMessage =
+    activeFilter === 'hold'
+      ? t('rackMap.emptyHoldBins')
+      : activeFilter === 'expiry'
+        ? t('rackMap.emptyExpiryBins')
+        : t('rackMap.emptyBins');
 
   return (
     <div className="space-y-5">
@@ -98,8 +145,8 @@ export function RackMapView({ onNavigate }: RackMapViewProps) {
                 </button>
               );
             })}
-            {selectedZone !== 'ALL' ? (
-              <Button size="sm" variant="ghost" onClick={() => setZone('ALL')}>
+            {hasAnyFilter ? (
+              <Button size="sm" variant="ghost" onClick={clearAllFilters}>
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('common.clearFilters')}
               </Button>
@@ -134,6 +181,10 @@ export function RackMapView({ onNavigate }: RackMapViewProps) {
         loading={summaryQuery.isLoading}
         error={summaryQuery.isError ? summaryQuery.error : undefined}
         onRetry={() => void summaryQuery.refetch()}
+        activeFilter={activeFilter}
+        onOpenCapacityBreakdown={() => setCapacityDrawerOpen(true)}
+        onToggleFilter={toggleQuickFilter}
+        onOpenReservedUnits={() => setReservedDrawerOpen(true)}
       />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--text-secondary)]">
@@ -158,6 +209,43 @@ export function RackMapView({ onNavigate }: RackMapViewProps) {
           {t('rackMap.legendExpiry')}
         </span>
       </div>
+
+      {activeFilter ? (
+        <div
+          role="status"
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs',
+            activeFilter === 'hold'
+              ? 'border-[var(--status-hold)]/35 bg-[var(--status-hold-bg)]/40 text-[var(--text-primary)]'
+              : 'border-[var(--status-warning)]/35 bg-[var(--status-warning-bg)]/40 text-[var(--text-primary)]',
+          )}
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {activeFilter === 'hold' ? (
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--status-hold)]" aria-hidden="true" />
+            ) : (
+              <AlertTriangle
+                className="h-4 w-4 shrink-0 text-[var(--status-warning)]"
+                aria-hidden="true"
+              />
+            )}
+            <span className="font-medium">
+              {activeFilter === 'hold'
+                ? t('rackMap.activeFilterHold', { count: filteredLocations.length })
+                : t('rackMap.activeFilterExpiry', { count: filteredLocations.length })}
+            </span>
+            {selectedZone !== 'ALL' ? (
+              <Badge tone="neutral" className="font-mono">
+                {t('common.zone', { zone: selectedZone })}
+              </Badge>
+            ) : null}
+          </div>
+          <Button size="sm" variant="secondary" onClick={clearQuickFilter}>
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('common.clearFilters')}
+          </Button>
+        </div>
+      ) : null}
 
       {locationsQuery.isError ? (
         <Card className="p-6 text-center space-y-3">
@@ -188,9 +276,9 @@ export function RackMapView({ onNavigate }: RackMapViewProps) {
         </div>
       ) : groupedByZone.length === 0 ? (
         <Card className="p-8 text-center space-y-3">
-          <p className="text-sm text-[var(--text-muted)]">{t('rackMap.emptyBins')}</p>
-          {selectedZone !== 'ALL' ? (
-            <Button size="sm" variant="secondary" onClick={() => setZone('ALL')}>
+          <p className="text-sm text-[var(--text-muted)]">{emptyMessage}</p>
+          {hasAnyFilter ? (
+            <Button size="sm" variant="secondary" onClick={clearAllFilters}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               {t('common.clearFilters')}
             </Button>
@@ -236,9 +324,35 @@ export function RackMapView({ onNavigate }: RackMapViewProps) {
         </div>
       )}
 
+      <CapacityBreakdownDrawer
+        open={capacityDrawerOpen}
+        summary={summaryQuery.data}
+        onClose={() => setCapacityDrawerOpen(false)}
+        onSelectLocation={(loc) => {
+          setCapacityDrawerOpen(false);
+          setInspectedLocation(loc);
+        }}
+      />
+
+      <ReservedUnitsDrawer
+        open={reservedDrawerOpen}
+        totalReservedUnits={summaryQuery.data?.total_reserved_units}
+        onClose={() => setReservedDrawerOpen(false)}
+        onSelectOrder={(orderId) => {
+          setReservedDrawerOpen(false);
+          setInspectedOrderId(orderId);
+        }}
+        onOpenOperations={onNavigate ? () => onNavigate('operations') : undefined}
+      />
+
       <RackInspectorDrawer
         location={inspectedLocation}
         onClose={() => setInspectedLocation(null)}
+      />
+
+      <OutboundDetailDrawer
+        orderId={inspectedOrderId}
+        onClose={() => setInspectedOrderId(null)}
       />
 
       <ReceivePutawayModal open={receiveOpen} onClose={() => setReceiveOpen(false)} />

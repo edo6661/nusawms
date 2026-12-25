@@ -44,7 +44,33 @@
     "nearExpiryAlerts": "Peringatan Kedaluwarsa",
     "expiredSub": "{{count}} kedaluwarsa",
     "reservedUnits": "Unit Ter-reservasi",
-    "reservedSub": "Dikunci untuk outbound FEFO"
+    "reservedSub": "Dikunci untuk outbound FEFO",
+    "actionCapacity": "Buka rincian kapasitas per zona dan bin",
+    "actionHoldFilter": "Aktifkan filter cepat untuk bin dengan batch HOLD",
+    "actionExpiryFilter": "Aktifkan filter cepat untuk bin dengan peringatan kedaluwarsa",
+    "actionReserved": "Periksa pesanan outbound aktif yang mengunci stok",
+    "capacityDrawer": {
+      "title": "Rincian Utilisasi Kapasitas",
+      "subtitle": "Okupansi gudang per zona dan daftar bin dengan beban tertinggi.",
+      "warehouseSummary": "Total Okupansi Gudang",
+      "byZoneTitle": "Utilisasi per Zona",
+      "zoneBins": "{{count}} bin",
+      "rankedBinsTitle": "Peringkat Bin Berdasarkan Okupansi",
+      "inspectHint": "Klik bin untuk inspeksi",
+      "empty": "Belum ada data bin gudang."
+    },
+    "reservedDrawer": {
+      "title": "Unit Ter-reservasi & Outbound Aktif",
+      "subtitle": "Pesanan outbound yang sedang mengunci stok melalui alokasi FEFO.",
+      "totalUnitsLabel": "Unit Ter-reservasi",
+      "activeOrdersLabel": "Pesanan Aktif",
+      "listTitle": "Pesanan Aktif (ALLOCATED / PICKED)",
+      "inspectHint": "Klik pesanan untuk inspeksi",
+      "orderMeta": "{{lines}} baris · {{created}}",
+      "reservedLabel": "ter-reservasi",
+      "empty": "Tidak ada pesanan outbound aktif yang sedang mengunci stok.",
+      "openOperations": "Buka Operasional"
+    }
   },
   "rackMap": {
     "title": "Peta Rak Gudang Visual",
@@ -60,6 +86,10 @@
     "legendHold": "Ada HOLD",
     "legendExpiry": "Mendekati / Kedaluwarsa",
     "emptyBins": "Tidak ada bin penyimpanan untuk filter ini.",
+    "emptyHoldBins": "Saat ini tidak ada bin yang memiliki batch berstatus HOLD.",
+    "emptyExpiryBins": "Saat ini tidak ada bin dengan batch mendekati atau sudah kedaluwarsa.",
+    "activeFilterHold": "Menampilkan bin dengan batch HOLD ({{count}} cocok)",
+    "activeFilterExpiry": "Menampilkan bin dengan peringatan kedaluwarsa ({{count}} cocok)",
     "loadErrorTitle": "Tidak dapat menghubungi API gudang",
     "loadErrorBody": "Pastikan server backend berjalan dan dapat diakses, lalu coba lagi.",
     "typeStorage": "PENYIMPANAN",
@@ -242,6 +272,8 @@
   "chaosLab": {
     "title": "Lab Rekayasa & Chaos",
     "subtitle": "Bukti langsung sistem terdistribusi: penguncian FEFO pesimistis, circuit breaker kurir, dan replay DLQ RabbitMQ.",
+    "metricsLink": "Prometheus /metrics",
+    "metricsAriaLabel": "Buka endpoint Prometheus /metrics secara live di tab baru",
     "cooldownBadge": "Cooldown {{seconds}}d",
     "battle": {
       "title": "Uji Konkurensi 50-vs-5",
