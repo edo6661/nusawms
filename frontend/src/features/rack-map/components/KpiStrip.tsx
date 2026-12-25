@@ -102,7 +102,7 @@ export function KpiStrip({ summary, loading, error, onRetry }: KpiStripProps) {
             <div className="mt-1.5 text-xl sm:text-2xl font-semibold tracking-tight tabular-nums font-mono">
               {item.value}
             </div>
-            <p className="mt-0.5 text-[11px] text-[var(--text-muted)] truncate tabular-nums">
+            <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-muted)] break-words tabular-nums">
               {item.sub}
             </p>
           </Card>

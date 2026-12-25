@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (tone: 'success' | 'error', message: string) => {
       const id = Date.now() + Math.floor(Math.random() * 1000);
       setToasts((prev) => [...prev.slice(-3), { id, tone, message }]);
-      const timer = window.setTimeout(() => dismiss(id), 4000);
+      const timer = window.setTimeout(() => dismiss(id), 5000);
       timersRef.current.set(id, timer);
     },
     [dismiss],

@@ -38,7 +38,7 @@
   },
   "kpi": {
     "capacityUtilization": "Capacity Utilization",
-    "capacitySub": "{{occupancy}} / {{capacity}} PCS across {{locations}} bins",
+    "capacitySub": "{{occupancy}}/{{capacity}} PCS · {{locations}} bins",
     "activeBatches": "Active Batches",
     "holdSub": "{{count}} on HOLD",
     "nearExpiryAlerts": "Near-Expiry Alerts",
@@ -65,6 +65,7 @@
     "typeStorage": "STORAGE",
     "typePacking": "PACKING",
     "occupancy": "{{current}} / {{max}} PCS",
+    "batchesCountOne": "{{count}} batch",
     "batchesCount": "{{count}} batches",
     "holdCount": "{{count}} HOLD",
     "expiredBadge": "{{count}} exp",

@@ -93,7 +93,12 @@ export function RackCard({ location, onSelect }: RackCardProps) {
             max: location.max_capacity,
           })}
         </span>
-        <span>{t('rackMap.batchesCount', { count: location.active_batch_count })}</span>
+        <span>
+          {t(
+            location.active_batch_count === 1 ? 'rackMap.batchesCountOne' : 'rackMap.batchesCount',
+            { count: location.active_batch_count },
+          )}
+        </span>
       </div>
 
       {(location.hold_batch_count > 0 ||

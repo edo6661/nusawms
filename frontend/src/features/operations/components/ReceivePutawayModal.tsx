@@ -98,14 +98,15 @@ export function ReceivePutawayModal({
         reference_id: values.reference_id?.trim() || undefined,
         notes: values.notes?.trim() || undefined,
       });
+      const batchNo = res.batch.batch_no;
+      onClose();
       pushToast(
         'success',
         t('operations.receive.successToast', {
           qty: values.qty,
-          batchNo: res.batch.batch_no,
+          batchNo,
         }),
       );
-      onClose();
     } catch (err) {
       setSubmitError(formatApiError(err, t));
     }
