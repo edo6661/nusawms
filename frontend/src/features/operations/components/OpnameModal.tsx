@@ -117,14 +117,15 @@ export function OpnameModal({
         },
       });
       const delta = res.qty_change > 0 ? `+${res.qty_change}` : `${res.qty_change}`;
+      const batchNo = res.batch.batch_no;
+      onClose();
       pushToast(
         'success',
         t('operations.opname.successToast', {
-          batchNo: res.batch.batch_no,
+          batchNo,
           delta,
         }),
       );
-      onClose();
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'OPTIMISTIC_LOCK_CONFLICT') {
         setIsConflict(true);

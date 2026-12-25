@@ -14,6 +14,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const timersRef = useRef<Map<number, number>>(new Map());
+  const containerRef = useRef<HTMLDivElement>(null);
+  const lastPromotedIdRef = useRef<number | null>(null);
 
   const dismiss = useCallback((id: number) => {
     const timer = timersRef.current.get(id);
@@ -34,6 +36,36 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const latestToastId = toasts.at(-1)?.id ?? null;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof el.showPopover !== 'function') return;
+
+    try {
+      if (latestToastId === null) {
+        lastPromotedIdRef.current = null;
+        if (el.matches(':popover-open')) {
+          el.hidePopover();
+        }
+        return;
+      }
+
+      // re-promote to top of top-layer stack so new toasts stay above open <dialog> drawers
+      if (lastPromotedIdRef.current !== latestToastId) {
+        if (el.matches(':popover-open')) {
+          el.hidePopover();
+        }
+        el.showPopover();
+        lastPromotedIdRef.current = latestToastId;
+      } else if (!el.matches(':popover-open')) {
+        el.showPopover();
+      }
+    } catch {
+      // fallback to fixed z-50 positioning if browser blocks popover transition
+    }
+  }, [latestToastId]);
+
   const pushToast = useCallback(
     (tone: 'success' | 'error', message: string) => {
       const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -47,7 +79,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ pushToast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none">
+      <div
+        ref={containerRef}
+        popover="manual"
+        className={cn(
+          'fixed top-auto left-auto bottom-4 right-4 z-50 m-0 border-0 bg-transparent p-0 overflow-visible max-w-sm w-[calc(100vw-2rem)] pointer-events-none',
+          toasts.length > 0 ? 'flex flex-col gap-2' : 'hidden',
+        )}
+      >
         {toasts.map((toast) => (
           <div
             key={toast.id}

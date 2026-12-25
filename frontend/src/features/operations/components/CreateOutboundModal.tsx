@@ -91,12 +91,13 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
         },
         idempotencyKey: requestKey,
       });
-      pushToast(
-        'success',
-        t('operations.outbound.createSuccessToast', { orderNo: order.order_no }),
-      );
+      const orderNo = order.order_no;
       onCreated?.(order);
       onClose();
+      pushToast(
+        'success',
+        t('operations.outbound.createSuccessToast', { orderNo }),
+      );
     } catch (err) {
       // regenerate key after non-network rejection so next corrected submit gets a fresh key
       idempotencyKeyRef.current = crypto.randomUUID();
