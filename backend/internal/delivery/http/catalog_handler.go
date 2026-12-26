@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -73,6 +74,12 @@ func (h *CatalogHandler) ListProducts(w http.ResponseWriter, r *http.Request) {
 
 	var search *string
 	if s := strings.TrimSpace(r.URL.Query().Get("search")); s != "" {
+		if !utf8.ValidString(s) || strings.ContainsRune(s, 0) {
+			WriteError(w, r, h.logger, domain.NewValidationError("invalid search parameter", map[string]any{
+				"fields": map[string]string{"search": "must be plain UTF-8 text"},
+			}))
+			return
+		}
 		search = &s
 	}
 
@@ -146,15 +153,18 @@ func (h *CatalogHandler) ListLedger(w http.ResponseWriter, r *http.Request) {
 	WritePaginatedJSON(w, r, http.StatusOK, items, meta)
 }
 
+// keeps the row offset inside int32 even at the largest limit
+const maxPage = 1_000_000
+
 func parsePagination(r *http.Request) (domain.Pagination, error) {
 	page := 1
 	limit := 20
 
 	if raw := strings.TrimSpace(r.URL.Query().Get("page")); raw != "" {
 		p, err := strconv.Atoi(raw)
-		if err != nil || p < 1 {
+		if err != nil || p < 1 || p > maxPage {
 			return domain.Pagination{}, domain.NewValidationError("invalid page parameter", map[string]any{
-				"fields": map[string]string{"page": "must be an integer >= 1"},
+				"fields": map[string]string{"page": "must be an integer between 1 and 1000000"},
 			})
 		}
 		page = p

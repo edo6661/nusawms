@@ -1,6 +1,7 @@
 package httpdelivery
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -194,7 +195,14 @@ func (h *InventoryHandler) UpdateBatchStatus(w http.ResponseWriter, r *http.Requ
 
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-	dec := json.NewDecoder(r.Body)
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		return domain.NewValidationError("invalid JSON request body", map[string]any{"reason": err.Error()})
+	}
+	if hasNULString(raw) {
+		return domain.NewValidationError("invalid JSON request body", map[string]any{"reason": "text must not contain NUL characters"})
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 
 	if err := dec.Decode(dst); err != nil {
@@ -204,4 +212,18 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
 		return domain.NewValidationError("request body must contain a single JSON object", map[string]any{"reason": "trailing_json_data"})
 	}
 	return nil
+}
+
+// postgres text cannot store NUL, so it is refused here instead of surfacing as a 500
+func hasNULString(raw []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if s, ok := tok.(string); ok && strings.ContainsRune(s, 0) {
+			return true
+		}
+	}
 }

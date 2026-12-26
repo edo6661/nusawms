@@ -236,10 +236,12 @@ func (u *InventoryUsecase) UpdateBatchStatus(ctx context.Context, cmd domain.Upd
 		}
 
 		if batch.Status == cmd.Status {
-			return domain.NewInvalidStateTransitionError("batch", string(batch.Status), string(cmd.Status), "batch is already in target status")
+			return domain.NewInvalidStateTransitionError("batch", string(batch.Status), string(cmd.Status), "batch is already in target status").
+				WithReasonCode("ALREADY_IN_STATUS")
 		}
 		if cmd.Status == domain.BatchStatusHold && batch.QtyReserved > 0 {
-			return domain.NewInvalidStateTransitionError("batch", string(batch.Status), string(cmd.Status), "cannot hold batch with active reservations")
+			return domain.NewInvalidStateTransitionError("batch", string(batch.Status), string(cmd.Status), "cannot hold batch with active reservations").
+				WithReasonCode("ACTIVE_RESERVATIONS")
 		}
 
 		siblingExists, err := u.repo.ExistsSiblingBatch(txCtx, batch.LocationID, batch.ProductID, batch.BatchNo, cmd.Status, batch.ID)
@@ -247,7 +249,8 @@ func (u *InventoryUsecase) UpdateBatchStatus(ctx context.Context, cmd domain.Upd
 			return err
 		}
 		if siblingExists {
-			return domain.NewInvalidStateTransitionError("batch", string(batch.Status), string(cmd.Status), "sibling batch with target status already exists")
+			return domain.NewInvalidStateTransitionError("batch", string(batch.Status), string(cmd.Status), "sibling batch with target status already exists").
+				WithReasonCode("SIBLING_BATCH_EXISTS")
 		}
 
 		updated, err := u.repo.UpdateBatchStatus(txCtx, batch.ID, batch.Status, cmd.Status)
@@ -305,6 +308,8 @@ func validateReceivePutaway(cmd domain.ReceivePutawayCommand) error {
 	}
 	if cmd.Qty <= 0 {
 		fields["qty"] = "must be greater than 0"
+	} else if cmd.Qty > domain.MaxQuantity {
+		fields["qty"] = domain.MaxQuantityMessage
 	}
 	if cmd.ReferenceID != nil && utf8.RuneCountInString(*cmd.ReferenceID) > 128 {
 		fields["reference_id"] = "must be at most 128 characters"
@@ -325,6 +330,8 @@ func validateOpname(cmd domain.OpnameCommand) error {
 	}
 	if cmd.QtyOnHand < 0 {
 		fields["qty_on_hand"] = "must be >= 0"
+	} else if cmd.QtyOnHand > domain.MaxQuantity {
+		fields["qty_on_hand"] = domain.MaxQuantityMessage
 	}
 	if cmd.Version < 1 {
 		fields["version"] = "must be >= 1"

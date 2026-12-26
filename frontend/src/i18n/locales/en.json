@@ -103,7 +103,8 @@
     "alertCritical": "CRITICAL",
     "alertWarning": "WARN",
     "zoneSummary": "{{bins}} bins · {{avg}}% avg",
-    "zoneCriticalCount": "{{count}} critical"
+    "zoneCriticalCount": "{{count}} critical",
+    "staleNotice": "Live updates paused: showing the last data received. Reconnecting automatically."
   },
   "inspector": {
     "title": "Bin {{code}}",
@@ -155,7 +156,8 @@
     "maxBatchNo": "Maximum 64 characters.",
     "maxRef": "Maximum 128 characters.",
     "maxNotes": "Maximum 255 characters.",
-    "minOneItem": "Add at least one SKU line."
+    "minOneItem": "Add at least one SKU line.",
+    "maxQty": "Maximum 1,000,000."
   },
   "operations": {
     "title": "Operational Workflows",
@@ -282,7 +284,7 @@
       "ctaCooldown": "Cooldown ({{seconds}}s)",
       "toastSuccess": "Battle Test complete: {{succeeded}} allocated, {{rejected}} rejected (409).",
       "proofBanner": "Zero oversell & zero deadlocks verified under 50x parallel contention.",
-      "proofBannerFailed": "Contention anomaly detected: {{oversell}} oversell, {{deadlocks}} deadlocks.",
+      "proofBannerFailed": "Contention anomaly detected: {{oversell}} oversell, {{deadlocks}} deadlocks, {{unexpected}} unexpected errors.",
       "barAllocated": "{{count}} Allocated",
       "barRejected": "{{count}} Rejected (409)",
       "emptyHint": "Click the button above to launch 50 concurrent goroutines against 5 remaining units.",
@@ -291,7 +293,8 @@
       "metricFinalStock": "Final Stock",
       "metricOversell": "Oversell",
       "metricDeadlocks": "Deadlocks",
-      "metricDuration": "Duration"
+      "metricDuration": "Duration",
+      "toastFailed": "Battle Test finished with anomalies. See the result below."
     },
     "breaker": {
       "title": "Courier Circuit Breaker Simulator",
@@ -351,6 +354,19 @@
     "COURIER_UNAVAILABLE": "Courier service unavailable (Circuit Breaker: {{breaker_state}}).",
     "INTERNAL_ERROR": "An unexpected server error occurred. Please try again.",
     "NETWORK_ERROR": "Cannot connect to NusaWMS server. Check your connection.",
-    "GENERIC": "Request failed ({{code}})."
+    "GENERIC": "Request failed ({{code}}).",
+    "INVALID_STATE_ACTIVE_RESERVATIONS": "This batch has units reserved for outbound orders. Dispatch or cancel those orders before putting it on HOLD.",
+    "INVALID_STATE_SIBLING_BATCH_EXISTS": "This bin already has the same batch in the {{target_status}} status, so the two cannot be merged.",
+    "INVALID_STATE_ALREADY_IN_STATUS": "This batch is already {{target_status}}. The list has been refreshed.",
+    "COURIER_SIMULATED": "Simulated courier fault from the Chaos Lab (Circuit Breaker: {{breaker_state}}). Set the courier back to Healthy, or wait for the automatic revert, then retry.",
+    "IDEMPOTENCY_KEY_REUSED": "Your earlier attempt was already saved as {{order_no}}. Check that order before sending this one.",
+    "resources": {
+      "batch": "batch",
+      "outbound_order": "order",
+      "location": "bin",
+      "product": "product",
+      "dead_letter_event": "DLQ event",
+      "record": "record"
+    }
   }
 }

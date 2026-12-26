@@ -79,7 +79,7 @@ export function useToggleBatchStatus(locationId: string | null) {
         status: targetStatus,
         notes: targetStatus === 'HOLD' ? 'Quarantined via Rack Inspector' : 'Released via Rack Inspector',
       }),
-    onSuccess: async () => {
+    onSettled: async () => {
       const targetLocationId = locationId;
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['locations'] }),

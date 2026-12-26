@@ -7,6 +7,12 @@ import (
 	"github.com/google/uuid"
 )
 
+// quantities are int32 in the database, the cap keeps sums far away from overflow
+const (
+	MaxQuantity        = 1_000_000
+	MaxQuantityMessage = "must not exceed 1000000"
+)
+
 type LocationCapacity struct {
 	ID          uuid.UUID
 	Code        string

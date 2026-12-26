@@ -247,7 +247,17 @@ export function RackMapView({ onNavigate }: RackMapViewProps) {
         </div>
       ) : null}
 
-      {locationsQuery.isError ? (
+      {locationsQuery.isError && locationsQuery.data ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-lg border border-[var(--status-warning)]/35 bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning)]"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {t('rackMap.staleNotice')}
+        </div>
+      ) : null}
+
+      {locationsQuery.isError && !locationsQuery.data ? (
         <Card className="p-6 text-center space-y-3">
           <ServerCrash className="mx-auto h-8 w-8 text-[var(--status-critical)]" aria-hidden="true" />
           <div>

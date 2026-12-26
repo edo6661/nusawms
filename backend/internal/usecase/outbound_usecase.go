@@ -54,14 +54,7 @@ func (u *OutboundUsecase) CreateOrder(ctx context.Context, cmd domain.CreateOutb
 			return nil, err
 		}
 		if found {
-			detail, err := u.repo.GetOutboundOrderDetail(ctx, existingID)
-			if err != nil {
-				return nil, err
-			}
-			return &domain.CreateOutboundOrderResult{
-				Order:            detail,
-				IdempotentReplay: true,
-			}, nil
+			return u.replayOrder(ctx, existingID, items)
 		}
 	}
 
@@ -158,14 +151,7 @@ func (u *OutboundUsecase) CreateOrder(ctx context.Context, cmd domain.CreateOutb
 				return nil, lookupErr
 			}
 			if found {
-				detail, detailErr := u.repo.GetOutboundOrderDetail(ctx, existingID)
-				if detailErr != nil {
-					return nil, detailErr
-				}
-				return &domain.CreateOutboundOrderResult{
-					Order:            detail,
-					IdempotentReplay: true,
-				}, nil
+				return u.replayOrder(ctx, existingID, items)
 			}
 		}
 		return nil, err
@@ -179,6 +165,26 @@ func (u *OutboundUsecase) CreateOrder(ctx context.Context, cmd domain.CreateOutb
 		Order:            detail,
 		IdempotentReplay: false,
 	}, nil
+}
+
+// a replay is only valid for the same items, otherwise the caller would mistake an old order for the new one
+func (u *OutboundUsecase) replayOrder(ctx context.Context, orderID uuid.UUID, items []domain.CreateOutboundItemInput) (*domain.CreateOutboundOrderResult, error) {
+	detail, err := u.repo.GetOutboundOrderDetail(ctx, orderID)
+	if err != nil {
+		return nil, err
+	}
+	ordered := make(map[uuid.UUID]int, len(detail.Items))
+	for _, item := range detail.Items {
+		ordered[item.ProductID] += item.QtyRequested
+	}
+	same := len(ordered) == len(items)
+	for _, item := range items {
+		same = same && ordered[item.ProductID] == item.QtyRequested
+	}
+	if !same {
+		return nil, domain.NewIdempotencyKeyReusedError(detail.OrderNo)
+	}
+	return &domain.CreateOutboundOrderResult{Order: detail, IdempotentReplay: true}, nil
 }
 
 func (u *OutboundUsecase) ListOrders(ctx context.Context, filter domain.OutboundOrderFilter) ([]domain.OutboundOrderSummary, int64, error) {
@@ -382,8 +388,14 @@ func normalizeAndSortOutboundItems(cmd domain.CreateOutboundOrderCommand) ([]dom
 		}
 		if item.QtyRequested <= 0 {
 			fields[fmt.Sprintf("items[%d].qty_requested", i)] = "must be greater than 0"
+			continue
 		}
-		if item.ProductID != uuid.Nil && item.QtyRequested > 0 {
+		// checked before adding so repeated lines of one product cannot overflow the sum
+		if item.QtyRequested > domain.MaxQuantity-grouped[item.ProductID] {
+			fields[fmt.Sprintf("items[%d].qty_requested", i)] = domain.MaxQuantityMessage
+			continue
+		}
+		if item.ProductID != uuid.Nil {
 			grouped[item.ProductID] += item.QtyRequested
 		}
 	}

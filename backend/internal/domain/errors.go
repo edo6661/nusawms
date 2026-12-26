@@ -14,6 +14,7 @@ const (
 	ErrCodeQtyBelowReserved         ErrorCode = "QTY_BELOW_RESERVED"
 	ErrCodeCooldownActive           ErrorCode = "COOLDOWN_ACTIVE"
 	ErrCodeCourierUnavailable       ErrorCode = "COURIER_UNAVAILABLE"
+	ErrCodeIdempotencyKeyReused     ErrorCode = "IDEMPOTENCY_KEY_REUSED"
 	ErrCodeInternalError            ErrorCode = "INTERNAL_ERROR"
 )
 
@@ -26,6 +27,15 @@ type AppError struct {
 
 func (e *AppError) Error() string {
 	return e.Message
+}
+
+// WithReasonCode adds a stable code clients can translate, details.reason stays for humans
+func (e *AppError) WithReasonCode(code string) *AppError {
+	if e.Details == nil {
+		e.Details = map[string]any{}
+	}
+	e.Details["reason_code"] = code
+	return e
 }
 
 func AsAppError(err error) (*AppError, bool) {
@@ -143,10 +153,23 @@ func NewCooldownActiveError(action string, retryAfterSeconds int) *AppError {
 	}
 }
 
+func NewIdempotencyKeyReusedError(orderNo string) *AppError {
+	return &AppError{
+		Code:       ErrCodeIdempotencyKeyReused,
+		Message:    "idempotency key was already used for a different order",
+		HTTPStatus: 422,
+		Details:    map[string]any{"order_no": orderNo},
+	}
+}
+
 func NewCourierUnavailableError(breakerState CircuitBreakerState, mode CourierChaosMode) *AppError {
+	message := "courier service is currently unavailable"
+	if mode != CourierChaosModeHealthy {
+		message = "simulated courier fault (" + string(mode) + ") is active"
+	}
 	return &AppError{
 		Code:       ErrCodeCourierUnavailable,
-		Message:    "courier service is currently unavailable",
+		Message:    message,
 		HTTPStatus: 503,
 		Details: map[string]any{
 			"breaker_state": string(breakerState),

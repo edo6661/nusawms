@@ -45,6 +45,7 @@ type BattleTestResult struct {
 	FinalAvailable   int    `json:"final_available"`
 	Oversell         int    `json:"oversell"`
 	Deadlocks        int    `json:"deadlocks"`
+	UnexpectedErrors int    `json:"unexpected_errors"`
 	DurationMs       int64  `json:"duration_ms"`
 	CooldownSeconds  int    `json:"cooldown_seconds"`
 }

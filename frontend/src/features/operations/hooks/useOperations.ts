@@ -150,12 +150,13 @@ export function useCreateOutboundOrder() {
   });
 }
 
+// order actions refresh on failure too, a conflict means the order on screen is out of date
 export function usePickOutboundOrder() {
   const qc = useQueryClient();
 
   return useMutation({
     mutationFn: (orderId: string) => pickOutboundOrder(orderId),
-    onSuccess: async (_data, orderId) => {
+    onSettled: async (_data, _error, orderId) => {
       const targetOrderId = orderId;
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['outbound-orders'] }),
@@ -170,7 +171,7 @@ export function useDispatchOutboundOrder() {
 
   return useMutation({
     mutationFn: (orderId: string) => dispatchOutboundOrder(orderId),
-    onSuccess: async (_data, orderId) => {
+    onSettled: async (_data, _error, orderId) => {
       const targetOrderId = orderId;
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['outbound-orders'] }),
@@ -186,7 +187,7 @@ export function useCancelOutboundOrder() {
 
   return useMutation({
     mutationFn: (orderId: string) => cancelOutboundOrder(orderId),
-    onSuccess: async (_data, orderId) => {
+    onSettled: async (_data, _error, orderId) => {
       const targetOrderId = orderId;
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['outbound-orders'] }),

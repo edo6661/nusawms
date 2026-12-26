@@ -135,7 +135,7 @@ export function OperationsView() {
           <button
             type="button"
             onClick={() => setInspectedOrderId(row.id)}
-            className="font-mono font-semibold text-[var(--accent-primary)] hover:underline text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] rounded-sm"
+            className="whitespace-nowrap font-mono font-semibold text-[var(--accent-primary)] hover:underline text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] rounded-sm"
           >
             {row.order_no}
           </button>

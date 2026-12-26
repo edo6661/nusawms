@@ -168,7 +168,7 @@ export function OpnameModal({
       }
     >
       {activeBatch ? (
-        <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form id={formId} noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-3 text-xs">
             <div>
               <div className="text-[var(--text-muted)]">{t('inspector.onHand')}</div>

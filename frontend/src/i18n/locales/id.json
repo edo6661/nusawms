@@ -103,7 +103,8 @@
     "alertCritical": "KRITIS",
     "alertWarning": "PERINGATAN",
     "zoneSummary": "{{bins}} bin · rata-rata {{avg}}%",
-    "zoneCriticalCount": "{{count}} kritis"
+    "zoneCriticalCount": "{{count}} kritis",
+    "staleNotice": "Pembaruan langsung terhenti: ini data terakhir yang diterima. Menyambung ulang otomatis."
   },
   "inspector": {
     "title": "Bin {{code}}",
@@ -155,7 +156,8 @@
     "maxBatchNo": "Maksimal 64 karakter.",
     "maxRef": "Maksimal 128 karakter.",
     "maxNotes": "Maksimal 255 karakter.",
-    "minOneItem": "Tambahkan minimal satu baris SKU."
+    "minOneItem": "Tambahkan minimal satu baris SKU.",
+    "maxQty": "Maksimal 1.000.000."
   },
   "operations": {
     "title": "Alur Kerja Operasional",
@@ -282,7 +284,7 @@
       "ctaCooldown": "Cooldown ({{seconds}}d)",
       "toastSuccess": "Uji Konkurensi selesai: {{succeeded}} berhasil, {{rejected}} ditolak (409).",
       "proofBanner": "Nol oversell & nol deadlock terverifikasi di bawah 50x kontensi paralel.",
-      "proofBannerFailed": "Anomali kontensi terdeteksi: {{oversell}} oversell, {{deadlocks}} deadlock.",
+      "proofBannerFailed": "Anomali kontensi terdeteksi: {{oversell}} oversell, {{deadlocks}} deadlock, {{unexpected}} error tak terduga.",
       "barAllocated": "{{count}} Dialokasi",
       "barRejected": "{{count}} Ditolak (409)",
       "emptyHint": "Klik tombol di atas untuk menjalankan 50 goroutine paralel terhadap 5 unit tersisa.",
@@ -291,7 +293,8 @@
       "metricFinalStock": "Stok Akhir",
       "metricOversell": "Oversell",
       "metricDeadlocks": "Deadlock",
-      "metricDuration": "Durasi"
+      "metricDuration": "Durasi",
+      "toastFailed": "Uji Konkurensi selesai dengan anomali. Lihat hasilnya di bawah."
     },
     "breaker": {
       "title": "Simulator Circuit Breaker Kurir",
@@ -351,6 +354,19 @@
     "COURIER_UNAVAILABLE": "Layanan kurir tidak tersedia (Circuit Breaker: {{breaker_state}}).",
     "INTERNAL_ERROR": "Terjadi kesalahan server tak terduga. Silakan coba lagi.",
     "NETWORK_ERROR": "Tidak dapat terhubung ke server NusaWMS. Periksa koneksi Anda.",
-    "GENERIC": "Permintaan gagal ({{code}})."
+    "GENERIC": "Permintaan gagal ({{code}}).",
+    "INVALID_STATE_ACTIVE_RESERVATIONS": "Batch ini punya unit yang sudah direservasi order outbound. Kirim atau batalkan order itu sebelum mengubahnya ke HOLD.",
+    "INVALID_STATE_SIBLING_BATCH_EXISTS": "Bin ini sudah punya batch yang sama dengan status {{target_status}}, jadi keduanya tidak bisa digabung.",
+    "INVALID_STATE_ALREADY_IN_STATUS": "Batch ini sudah berstatus {{target_status}}. Daftar sudah diperbarui.",
+    "COURIER_SIMULATED": "Gangguan kurir ini simulasi dari Lab Chaos (Circuit Breaker: {{breaker_state}}). Ubah kurir ke Sehat, atau tunggu pulih otomatis, lalu coba lagi.",
+    "IDEMPOTENCY_KEY_REUSED": "Percobaan sebelumnya sudah tersimpan sebagai {{order_no}}. Periksa order itu sebelum mengirim yang ini.",
+    "resources": {
+      "batch": "batch",
+      "outbound_order": "order",
+      "location": "bin",
+      "product": "produk",
+      "dead_letter_event": "event DLQ",
+      "record": "data"
+    }
   }
 }

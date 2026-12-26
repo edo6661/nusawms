@@ -111,9 +111,11 @@ func TestMockCourierClient_DelayTimeoutAndAutoRevert(t *testing.T) {
 		t.Fatalf("expected 503 COURIER_UNAVAILABLE on delay timeout, got %v", err)
 	}
 
-	time.Sleep(160 * time.Millisecond)
-
 	reverted := courier.Status()
+	for deadline := time.Now().Add(3 * time.Second); reverted.Mode != domain.CourierChaosModeHealthy && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+		reverted = courier.Status()
+	}
 	if reverted.Mode != domain.CourierChaosModeHealthy {
 		t.Fatalf("expected auto-revert to HEALTHY, got %s", reverted.Mode)
 	}
@@ -169,6 +171,39 @@ func TestMetricsHandler(t *testing.T) {
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics output missing %q", want)
+		}
+	}
+}
+
+func TestMockCourierClient_RetryKeepsTrackingNumberAndDeadline(t *testing.T) {
+	cfg := infrastructure.DefaultCourierConfig()
+	cfg.AutoRevertDuration = 300 * time.Millisecond
+	c := infrastructure.NewMockCourierClientWithConfig(nil, cfg)
+
+	order := domain.OutboundOrderSummary{OrderNo: "OUT-20260101-ABCDEF"}
+	first, err := c.CreateShipment(context.Background(), order)
+	if err != nil {
+		t.Fatalf("CreateShipment: %v", err)
+	}
+	second, err := c.CreateShipment(context.Background(), order)
+	if err != nil || first != second {
+		t.Fatalf("retry tracking = %q (%v), want %q", second, err, first)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	modes := []domain.CourierChaosMode{domain.CourierChaosModeError, domain.CourierChaosModeDelay5S}
+	if _, err := c.SetMode(modes[0]); err != nil {
+		t.Fatalf("SetMode: %v", err)
+	}
+	for i := 0; c.Status().Mode != domain.CourierChaosModeHealthy; i++ {
+		if time.Now().After(deadline) {
+			t.Fatal("switching fault modes kept the simulated fault alive")
+		}
+		time.Sleep(100 * time.Millisecond)
+		if c.Status().Mode != domain.CourierChaosModeHealthy {
+			if _, err := c.SetMode(modes[i%2]); err != nil {
+				t.Fatalf("SetMode: %v", err)
+			}
 		}
 	}
 }

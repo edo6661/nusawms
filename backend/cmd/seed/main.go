@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nusawms/wms-backend/internal/domain"
 	"github.com/nusawms/wms-backend/internal/infrastructure"
 )
@@ -69,6 +71,20 @@ func run(reset bool) error {
 	}
 	defer pool.Close()
 
+	const maxAttempts = 5
+	for attempt := 1; ; attempt++ {
+		err := seedOnce(ctx, pool, reset)
+		var pgErr *pgconn.PgError
+		// visitors keep writing during the nightly reset, a deadlock victim simply starts over
+		if attempt < maxAttempts && errors.As(err, &pgErr) && pgErr.Code == "40P01" {
+			time.Sleep(time.Duration(attempt) * 200 * time.Millisecond)
+			continue
+		}
+		return err
+	}
+}
+
+func seedOnce(ctx context.Context, pool *pgxpool.Pool, reset bool) error {
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("begin seed tx: %w", err)
@@ -118,6 +134,9 @@ func run(reset bool) error {
 
 func resetMutableTables(ctx context.Context, tx pgx.Tx) error {
 	stmts := []string{
+		// block writers first, a row inserted between two deletes would break the foreign keys
+		`LOCK TABLE outbound_orders, outbound_items, outbound_allocations, inventory_batches,
+			stock_ledger, outbox_events, processed_events, dead_letter_events IN EXCLUSIVE MODE`,
 		"DELETE FROM dead_letter_events",
 		"DELETE FROM processed_events",
 		"DELETE FROM outbox_events",

@@ -26,7 +26,7 @@ func (r *PostgresChaosRepository) queries(ctx context.Context) *sqlcgen.Queries 
 func (r *PostgresChaosRepository) ResetBattleTestProduct(ctx context.Context, sku string, targetQty int) (uuid.UUID, error) {
 	q := r.queries(ctx)
 
-	productID, err := q.GetProductIDBySKUForUpdate(ctx, sku)
+	productID, err := q.LockProductIDBySKU(ctx, sku)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return uuid.Nil, domain.NewNotFoundError("product", sku)
@@ -34,19 +34,27 @@ func (r *PostgresChaosRepository) ResetBattleTestProduct(ctx context.Context, sk
 		return uuid.Nil, err
 	}
 
-	if err := q.DeleteOutboundOrdersByProductID(ctx, productID); err != nil {
+	if err := q.DeleteSingleProductOutboundOrders(ctx, productID); err != nil {
 		return uuid.Nil, err
 	}
 
-	rowsAffected, err := q.ResetBattleTestBatchesByProductID(ctx, sqlcgen.ResetBattleTestBatchesByProductIDParams{
-		TargetQty: int32(targetQty),
-		ProductID: productID,
-	})
-	if err != nil {
+	if _, err := q.LockBattleTestBatches(ctx, productID); err != nil {
 		return uuid.Nil, err
 	}
-	if rowsAffected == 0 {
-		return uuid.Nil, domain.NewNotFoundError("inventory_batch", sku)
+	batchID, err := q.PickBattleTestBatch(ctx, productID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, domain.NewNotFoundError("inventory_batch", sku)
+		}
+		return uuid.Nil, err
+	}
+
+	if err := q.ResetBattleTestBatches(ctx, sqlcgen.ResetBattleTestBatchesParams{
+		BattleBatchID: batchID,
+		TargetQty:     int32(targetQty),
+		ProductID:     productID,
+	}); err != nil {
+		return uuid.Nil, err
 	}
 
 	return productID, nil

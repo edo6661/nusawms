@@ -12,6 +12,10 @@ import { useToast } from '../../../components/ui/useToast';
 import { useRunBattleTest } from '../hooks/useChaosLab';
 import { useCooldownTimer } from '../hooks/useCooldownTimer';
 
+function isClean(res: BattleTestResult): boolean {
+  return res.succeeded > 0 && res.oversell === 0 && res.deadlocks === 0 && res.unexpected_errors === 0;
+}
+
 export function BattleTestPanel() {
   const { t } = useTranslation();
   const { pushToast } = useToast();
@@ -27,13 +31,17 @@ export function BattleTestPanel() {
       const res = await battleMutation.mutateAsync();
       setLastResult(res);
       cooldown.start(res.cooldown_seconds || 10);
-      pushToast(
-        'success',
-        t('chaosLab.battle.toastSuccess', {
-          succeeded: res.succeeded,
-          rejected: res.rejected_conflict,
-        }),
-      );
+      if (isClean(res)) {
+        pushToast(
+          'success',
+          t('chaosLab.battle.toastSuccess', {
+            succeeded: res.succeeded,
+            rejected: res.rejected_conflict,
+          }),
+        );
+      } else {
+        pushToast('error', t('chaosLab.battle.toastFailed'));
+      }
     } catch (err) {
       cooldown.syncFromError(err);
       setErrorMsg(formatApiError(err, t));
@@ -42,7 +50,7 @@ export function BattleTestPanel() {
 
   const isDisabled = battleMutation.isPending || cooldown.secondsLeft > 0;
   const invariantsPassed =
-    lastResult !== null && lastResult.oversell === 0 && lastResult.deadlocks === 0;
+    lastResult !== null && isClean(lastResult);
   const totalRequests = lastResult ? Math.max(1, lastResult.total_requests) : 1;
   const allocatedPct = lastResult ? Math.min(100, (lastResult.succeeded / totalRequests) * 100) : 0;
   const rejectedPct = lastResult
@@ -113,6 +121,7 @@ export function BattleTestPanel() {
                 : t('chaosLab.battle.proofBannerFailed', {
                     oversell: lastResult.oversell,
                     deadlocks: lastResult.deadlocks,
+                    unexpected: lastResult.unexpected_errors,
                   })}
             </span>
             <span className="text-[11px] font-mono tabular-nums font-semibold">

@@ -31,6 +31,7 @@ We apply **pessimistic row-level locking** for automated high-contention mutatio
      ORDER BY expiry_date ASC NULLS LAST, id ASC
      FOR UPDATE;
      ```
+   - Cancel, dispatch, and the battle-test reset lock batches in the same order (`product_id`, `expiry_date ASC NULLS LAST`, `id`). An earlier version sorted them by `id` only, which could deadlock against a concurrent allocation of the same SKU; `TestCreateAndCancelDoNotDeadlock` covers this.
 2. **Capacity Guard (`FOR NO KEY UPDATE` on `locations`):**
    - Putaway and upward opname lock the target location via `SELECT ... FROM locations WHERE id = $1 FOR NO KEY UPDATE` before summing `qty_on_hand` against `max_capacity`.
    - `FOR NO KEY UPDATE` serializes concurrent capacity writers while remaining compatible with PostgreSQL `FOR KEY SHARE` foreign-key checks from concurrent `stock_ledger` inserts.

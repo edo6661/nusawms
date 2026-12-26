@@ -36,7 +36,7 @@ export function RackCard({ location, onSelect }: RackCardProps) {
       type="button"
       onClick={() => onSelect(location)}
       className={cn(
-        'group w-full text-left rounded-lg border p-3.5 transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] motion-reduce:active:scale-100 cursor-pointer',
+        'group flex w-full flex-col justify-start text-left rounded-lg border p-3.5 transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] motion-reduce:active:scale-100 cursor-pointer',
         'hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]',
         cardSurfaceTone[location.capacity_alert],
       )}

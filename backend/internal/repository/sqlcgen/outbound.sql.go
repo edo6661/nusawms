@@ -524,7 +524,7 @@ const lockInventoryBatchesByIDs = `-- name: LockInventoryBatchesByIDs :many
 SELECT id, qty_on_hand, qty_reserved
 FROM inventory_batches
 WHERE id = ANY($1::uuid[])
-ORDER BY id ASC
+ORDER BY product_id ASC, expiry_date ASC NULLS LAST, id ASC
 FOR UPDATE
 `
 
@@ -534,6 +534,7 @@ type LockInventoryBatchesByIDsRow struct {
 	QtyReserved int32
 }
 
+// same order as order creation (product, then FEFO), so cancel and dispatch cannot deadlock with it
 func (q *Queries) LockInventoryBatchesByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]LockInventoryBatchesByIDsRow, error) {
 	rows, err := q.db.Query(ctx, lockInventoryBatchesByIDs, dollar_1)
 	if err != nil {

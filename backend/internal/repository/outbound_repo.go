@@ -355,7 +355,7 @@ func (r *PostgresOutboundRepository) ListOrderAllocationsAndLockBatches(ctx cont
 		})
 	}
 
-	// lock all referenced inventory_batches in batch_id ASC order to prevent 40P01 deadlocks
+	// the query locks in the same order as LockFEFOEligibleBatches to prevent 40P01 deadlocks
 	if _, err := q.LockInventoryBatchesByIDs(ctx, batchIDs); err != nil {
 		return nil, fmt.Errorf("lock inventory batches: %w", err)
 	}

@@ -58,6 +58,12 @@ func (u *ChaosUsecase) RunBattleTest(ctx context.Context) (*domain.BattleTestRes
 		return nil, err
 	}
 
+	// measured, not assumed, so the oversell verdict compares against what was really sellable
+	initialAvailable, err := u.repo.GetProductAvailableStock(ctx, productID)
+	if err != nil {
+		return nil, err
+	}
+
 	startTime := time.Now()
 	ready := make(chan struct{})
 	var wg sync.WaitGroup
@@ -65,6 +71,7 @@ func (u *ChaosUsecase) RunBattleTest(ctx context.Context) (*domain.BattleTestRes
 	var succeeded atomic.Int64
 	var rejectedConflict atomic.Int64
 	var deadlocks atomic.Int64
+	var unexpected atomic.Int64
 
 	for i := 0; i < domain.BattleTestTotalRequests; i++ {
 		wg.Add(1)
@@ -93,7 +100,9 @@ func (u *ChaosUsecase) RunBattleTest(ctx context.Context) (*domain.BattleTestRes
 			errMsg := strings.ToLower(allocErr.Error())
 			if strings.Contains(errMsg, "40p01") || strings.Contains(errMsg, "deadlock") {
 				deadlocks.Add(1)
+				return
 			}
+			unexpected.Add(1)
 		}()
 	}
 
@@ -108,19 +117,20 @@ func (u *ChaosUsecase) RunBattleTest(ctx context.Context) (*domain.BattleTestRes
 
 	succ := int(succeeded.Load())
 	oversell := 0
-	if succ > domain.BattleTestInitialStock {
-		oversell = succ - domain.BattleTestInitialStock
+	if succ > initialAvailable {
+		oversell = succ - initialAvailable
 	}
 
 	return &domain.BattleTestResult{
 		SKU:              domain.BattleTestSKU,
-		InitialStock:     domain.BattleTestInitialStock,
+		InitialStock:     initialAvailable,
 		TotalRequests:    domain.BattleTestTotalRequests,
 		Succeeded:        succ,
 		RejectedConflict: int(rejectedConflict.Load()),
 		FinalAvailable:   finalAvailable,
 		Oversell:         oversell,
 		Deadlocks:        int(deadlocks.Load()),
+		UnexpectedErrors: int(unexpected.Load()),
 		DurationMs:       durationMs,
 		CooldownSeconds:  domain.ChaosCooldownSeconds,
 	}, nil

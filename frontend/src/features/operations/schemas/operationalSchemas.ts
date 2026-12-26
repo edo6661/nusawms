@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const MAX_QTY = 1_000_000;
+
 export const receivePutawaySchema = z.object({
   location_id: z.string().min(1, 'validation.required'),
   product_id: z.string().min(1, 'validation.required'),
@@ -12,7 +14,11 @@ export const receivePutawaySchema = z.object({
     .string()
     .trim()
     .refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'validation.invalidDate'),
-  qty: z.coerce.number().int('validation.integer').positive('validation.positiveInt'),
+  qty: z.coerce
+    .number()
+    .int('validation.integer')
+    .positive('validation.positiveInt')
+    .max(MAX_QTY, 'validation.maxQty'),
   reference_id: z.string().trim().max(128, 'validation.maxRef').optional().or(z.literal('')),
   notes: z.string().trim().max(255, 'validation.maxNotes').optional().or(z.literal('')),
 });
@@ -20,7 +26,11 @@ export const receivePutawaySchema = z.object({
 export type ReceivePutawayFormValues = z.infer<typeof receivePutawaySchema>;
 
 export const opnameSchema = z.object({
-  qty_on_hand: z.coerce.number().int('validation.integer').min(0, 'validation.nonNegativeInt'),
+  qty_on_hand: z.coerce
+    .number()
+    .int('validation.integer')
+    .min(0, 'validation.nonNegativeInt')
+    .max(MAX_QTY, 'validation.maxQty'),
   notes: z.string().trim().max(255, 'validation.maxNotes').optional().or(z.literal('')),
 });
 
@@ -34,7 +44,8 @@ export const createOutboundSchema = z.object({
         qty_requested: z.coerce
           .number()
           .int('validation.integer')
-          .positive('validation.positiveInt'),
+          .positive('validation.positiveInt')
+          .max(MAX_QTY, 'validation.maxQty'),
       }),
     )
     .min(1, 'validation.minOneItem'),

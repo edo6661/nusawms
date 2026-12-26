@@ -336,7 +336,10 @@ SELECT
     p.min_stock_threshold,
     COALESCE(SUM(b.qty_on_hand), 0)::int AS total_on_hand,
     COALESCE(SUM(b.qty_reserved), 0)::int AS total_reserved,
-    COALESCE(SUM(b.qty_on_hand - b.qty_reserved), 0)::int AS total_available
+    COALESCE(SUM(b.qty_on_hand - b.qty_reserved) FILTER (
+        WHERE b.status = 'AVAILABLE'
+          AND (b.expiry_date IS NULL OR b.expiry_date >= (NOW() AT TIME ZONE 'Asia/Jakarta')::date)
+    ), 0)::int AS total_available
 FROM products p
 LEFT JOIN inventory_batches b ON b.product_id = p.id
 WHERE (

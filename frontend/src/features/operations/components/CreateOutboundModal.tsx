@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Plus, Send, Trash2 } from 'lucide-react';
 import type { OutboundOrderDetail } from '../../../types/api';
-import { formatApiError } from '../../../lib/error-i18n';
+import { formatApiError, isOutcomeUnknown } from '../../../lib/error-i18n';
 import { Button } from '../../../components/ui/Button';
 import { Dialog } from '../../../components/ui/Dialog';
 import { IconButton } from '../../../components/ui/IconButton';
@@ -32,6 +32,7 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
   const createMutation = useCreateOutboundOrder();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
+  const outcomeUnknownRef = useRef(false);
 
   const {
     control,
@@ -55,7 +56,8 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
 
   useEffect(() => {
     if (open) {
-      idempotencyKeyRef.current = crypto.randomUUID();
+      // closing and reopening after a lost answer still counts as a retry
+      if (!outcomeUnknownRef.current) idempotencyKeyRef.current = crypto.randomUUID();
       setSubmitError(null);
       reset({ items: [{ product_id: '', qty_requested: 1 }] });
     }
@@ -91,6 +93,7 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
         },
         idempotencyKey: requestKey,
       });
+      outcomeUnknownRef.current = false;
       const orderNo = order.order_no;
       onCreated?.(order);
       onClose();
@@ -99,8 +102,9 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
         t('operations.outbound.createSuccessToast', { orderNo }),
       );
     } catch (err) {
-      // regenerate key after non-network rejection so next corrected submit gets a fresh key
-      idempotencyKeyRef.current = crypto.randomUUID();
+      // keep the key while the outcome is unknown, so a retry cannot create a second order
+      outcomeUnknownRef.current = isOutcomeUnknown(err);
+      if (!outcomeUnknownRef.current) idempotencyKeyRef.current = crypto.randomUUID();
       setSubmitError(formatApiError(err, t));
     }
   };
@@ -129,7 +133,7 @@ export function CreateOutboundModal({ open, onClose, onCreated }: CreateOutbound
         </div>
       }
     >
-      <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form id={formId} noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {submitError ? <InlineAlert tone="error" message={submitError} /> : null}
 
         {hasDuplicateSku ? (

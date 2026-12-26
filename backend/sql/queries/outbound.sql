@@ -163,10 +163,11 @@ WHERE i.outbound_order_id = $1
 ORDER BY a.batch_id ASC, a.id ASC;
 
 -- name: LockInventoryBatchesByIDs :many
+-- same order as order creation (product, then FEFO), so cancel and dispatch cannot deadlock with it
 SELECT id, qty_on_hand, qty_reserved
 FROM inventory_batches
 WHERE id = ANY($1::uuid[])
-ORDER BY id ASC
+ORDER BY product_id ASC, expiry_date ASC NULLS LAST, id ASC
 FOR UPDATE;
 
 -- name: DispatchBatchStock :one

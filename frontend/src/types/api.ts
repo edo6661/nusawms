@@ -32,6 +32,7 @@ export type ApiErrorCode =
   | 'QTY_BELOW_RESERVED'
   | 'COOLDOWN_ACTIVE'
   | 'COURIER_UNAVAILABLE'
+  | 'IDEMPOTENCY_KEY_REUSED'
   | 'INTERNAL_ERROR'
   | 'NETWORK_ERROR';
 
@@ -245,6 +246,7 @@ export interface BattleTestResult {
   final_available: number;
   oversell: number;
   deadlocks: number;
+  unexpected_errors: number;
   duration_ms: number;
   cooldown_seconds: number;
 }

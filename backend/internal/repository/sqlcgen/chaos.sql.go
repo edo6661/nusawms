@@ -11,17 +11,21 @@ import (
 	"github.com/google/uuid"
 )
 
-const deleteOutboundOrdersByProductID = `-- name: DeleteOutboundOrdersByProductID :exec
-DELETE FROM outbound_orders
-WHERE id IN (
-    SELECT outbound_order_id
-    FROM outbound_items
-    WHERE product_id = $1
+const deleteSingleProductOutboundOrders = `-- name: DeleteSingleProductOutboundOrders :exec
+DELETE FROM outbound_orders o
+WHERE EXISTS (
+    SELECT 1 FROM outbound_items i
+    WHERE i.outbound_order_id = o.id AND i.product_id = $1
+)
+AND NOT EXISTS (
+    SELECT 1 FROM outbound_items i
+    WHERE i.outbound_order_id = o.id AND i.product_id <> $1
 )
 `
 
-func (q *Queries) DeleteOutboundOrdersByProductID(ctx context.Context, productID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteOutboundOrdersByProductID, productID)
+// orders that also hold other products are kept, deleting them would leak those reservations
+func (q *Queries) DeleteSingleProductOutboundOrders(ctx context.Context, productID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSingleProductOutboundOrders, productID)
 	return err
 }
 
@@ -40,41 +44,103 @@ func (q *Queries) GetProductAvailableStock(ctx context.Context, productID uuid.U
 	return available, err
 }
 
-const getProductIDBySKUForUpdate = `-- name: GetProductIDBySKUForUpdate :one
+const lockBattleTestBatches = `-- name: LockBattleTestBatches :many
 SELECT id
-FROM products
-WHERE sku = $1
+FROM inventory_batches
+WHERE product_id = $1
+ORDER BY expiry_date ASC NULLS LAST, id ASC
 FOR UPDATE
 `
 
-func (q *Queries) GetProductIDBySKUForUpdate(ctx context.Context, sku string) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, getProductIDBySKUForUpdate, sku)
+func (q *Queries) LockBattleTestBatches(ctx context.Context, productID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockBattleTestBatches, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockProductIDBySKU = `-- name: LockProductIDBySKU :one
+SELECT id
+FROM products
+WHERE sku = $1
+FOR NO KEY UPDATE
+`
+
+// NO KEY UPDATE serializes resets but lets orders in progress take their foreign key lock
+func (q *Queries) LockProductIDBySKU(ctx context.Context, sku string) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockProductIDBySKU, sku)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
 }
 
-const resetBattleTestBatchesByProductID = `-- name: ResetBattleTestBatchesByProductID :execrows
-UPDATE inventory_batches b
-SET qty_on_hand = CASE WHEN l.code = 'ZN-C-R01-B01' THEN $1::int ELSE 0 END,
-    qty_reserved = 0,
-    status = 'AVAILABLE',
-    version = b.version + 1,
-    updated_at = NOW()
-FROM locations l
-WHERE b.location_id = l.id
-  AND b.product_id = $2
+const pickBattleTestBatch = `-- name: PickBattleTestBatch :one
+SELECT b.id
+FROM inventory_batches b
+JOIN locations l ON l.id = b.location_id
+WHERE b.product_id = $1
+  AND NOT (b.status = 'HOLD' AND EXISTS (
+      SELECT 1 FROM inventory_batches s
+      WHERE s.location_id = b.location_id AND s.product_id = b.product_id
+        AND s.batch_no = b.batch_no AND s.status = 'AVAILABLE'
+  ))
+ORDER BY
+    (b.expiry_date IS NULL OR b.expiry_date >= (NOW() AT TIME ZONE 'Asia/Jakarta')::date) DESC,
+    (b.status = 'AVAILABLE') DESC,
+    (l.code = 'ZN-C-R01-B01') DESC,
+    b.created_at ASC,
+    b.id ASC
+LIMIT 1
 `
 
-type ResetBattleTestBatchesByProductIDParams struct {
-	TargetQty int32
-	ProductID uuid.UUID
+// a HOLD batch is taken over only when no other sellable batch exists, so one visitor cannot disable the demo
+func (q *Queries) PickBattleTestBatch(ctx context.Context, productID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, pickBattleTestBatch, productID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
-func (q *Queries) ResetBattleTestBatchesByProductID(ctx context.Context, arg ResetBattleTestBatchesByProductIDParams) (int64, error) {
-	result, err := q.db.Exec(ctx, resetBattleTestBatchesByProductID, arg.TargetQty, arg.ProductID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+const resetBattleTestBatches = `-- name: ResetBattleTestBatches :exec
+WITH held AS (
+    SELECT a.batch_id, SUM(a.qty_allocated)::int AS qty
+    FROM outbound_allocations a
+    JOIN outbound_items i ON i.id = a.outbound_item_id
+    WHERE i.product_id = $3
+      AND a.status IN ('RESERVED', 'PICKED')
+    GROUP BY a.batch_id
+)
+UPDATE inventory_batches b
+SET qty_reserved = COALESCE((SELECT qty FROM held WHERE held.batch_id = b.id), 0),
+    qty_on_hand = COALESCE((SELECT qty FROM held WHERE held.batch_id = b.id), 0)
+        + CASE WHEN b.id = $1 THEN $2::int ELSE 0 END,
+    status = CASE WHEN b.id = $1 THEN 'AVAILABLE' ELSE b.status END,
+    version = b.version + 1,
+    updated_at = NOW()
+WHERE b.product_id = $3
+`
+
+type ResetBattleTestBatchesParams struct {
+	BattleBatchID uuid.UUID
+	TargetQty     int32
+	ProductID     uuid.UUID
+}
+
+// reservations of the orders that were kept stay in place on top of the target stock
+func (q *Queries) ResetBattleTestBatches(ctx context.Context, arg ResetBattleTestBatchesParams) error {
+	_, err := q.db.Exec(ctx, resetBattleTestBatches, arg.BattleBatchID, arg.TargetQty, arg.ProductID)
+	return err
 }

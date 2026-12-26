@@ -45,6 +45,8 @@ func (h *OutboundHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if rawKey := strings.TrimSpace(r.Header.Get("Idempotency-Key")); rawKey != "" {
 		if utf8.RuneCountInString(rawKey) > 128 {
 			fields["idempotency_key"] = "must not exceed 128 characters"
+		} else if !utf8.ValidString(rawKey) {
+			fields["idempotency_key"] = "must be valid UTF-8"
 		} else {
 			idempotencyKey = &rawKey
 		}

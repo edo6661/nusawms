@@ -1,7 +1,6 @@
 package httpdelivery
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -102,10 +101,8 @@ type setCircuitBreakerModeRequest struct {
 
 func (h *ChaosHandler) SetCircuitBreakerMode(w http.ResponseWriter, r *http.Request) {
 	var req setCircuitBreakerModeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteError(w, r, h.logger, domain.NewValidationError("invalid request body", map[string]any{
-			"reason": "malformed json",
-		}))
+	if err := decodeJSONBody(w, r, &req); err != nil {
+		WriteError(w, r, h.logger, err)
 		return
 	}
 

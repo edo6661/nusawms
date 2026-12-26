@@ -58,7 +58,7 @@ func TestChaosUsecase_BattleTest50vs5AndCooldown(t *testing.T) {
 	if res.Succeeded != 5 || res.RejectedConflict != 45 {
 		t.Fatalf("expected succeeded=5 rejected_conflict=45, got %+v", res)
 	}
-	if res.FinalAvailable != 0 || res.Oversell != 0 || res.Deadlocks != 0 {
+	if res.FinalAvailable != 0 || res.Oversell != 0 || res.Deadlocks != 0 || res.UnexpectedErrors != 0 {
 		t.Fatalf("expected zero oversell/deadlocks/final_available, got %+v", res)
 	}
 

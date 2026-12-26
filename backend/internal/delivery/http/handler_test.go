@@ -576,3 +576,24 @@ func TestChaosHandlerValidationAndEnvelope(t *testing.T) {
 		})
 	}
 }
+
+func TestHostileInputIsRejectedAsBadRequest(t *testing.T) {
+	router := newTestRouter(stubReadiness{})
+	id := uuid.NewString()
+	cases := []struct{ name, method, path, body string }{
+		{"page overflow", http.MethodGet, "/api/v1/products?page=9223372036854775807", ""},
+		{"nul in search", http.MethodGet, "/api/v1/products?search=a%00b", ""},
+		{"broken utf8 in search", http.MethodGet, "/api/v1/products?search=%ff", ""},
+		{"nul in notes", http.MethodPatch, "/api/v1/inventory/batches/" + id + "/opname", `{"qty_on_hand":1,"version":1,"notes":"a\u0000b"}`},
+		{"huge opname", http.MethodPatch, "/api/v1/inventory/batches/" + id + "/opname", `{"qty_on_hand":3000000000,"version":1}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, bytes.NewBufferString(tc.body)))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, body = %s, want 400", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package infrastructure
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -86,9 +87,9 @@ func NewMockCourierClientWithConfig(metrics domain.MetricsRecorder, cfg CourierC
 	return c
 }
 
-func (c *MockCourierClient) CreateShipment(ctx context.Context, _ domain.OutboundOrderSummary) (string, error) {
+func (c *MockCourierClient) CreateShipment(ctx context.Context, order domain.OutboundOrderSummary) (string, error) {
 	trackingNo, err := c.cb.Execute(func() (string, error) {
-		return c.executeWithRetry(ctx)
+		return c.executeWithRetry(ctx, order.OrderNo)
 	})
 	if err != nil {
 		return "", domain.NewCourierUnavailableError(mapBreakerState(c.cb.State()), c.currentMode())
@@ -133,6 +134,12 @@ func (c *MockCourierClient) SetMode(mode domain.CourierChaosMode) (domain.Circui
 	}
 
 	c.mu.Lock()
+	// changing the fault type keeps the running deadline, so repeated calls cannot hold the demo broken
+	if mode != domain.CourierChaosModeHealthy && c.mode != domain.CourierChaosModeHealthy && c.revertStop != nil {
+		c.mode = mode
+		c.mu.Unlock()
+		return c.Status(), nil
+	}
 	if c.revertStop != nil {
 		c.revertStop.Stop()
 		c.revertStop = nil
@@ -179,7 +186,7 @@ func (c *MockCourierClient) currentMode() domain.CourierChaosMode {
 	return c.mode
 }
 
-func (c *MockCourierClient) executeWithRetry(ctx context.Context) (string, error) {
+func (c *MockCourierClient) executeWithRetry(ctx context.Context, orderNo string) (string, error) {
 	var lastErr error
 	attempts := 1 + c.cfg.MaxRetries
 	if attempts < 1 {
@@ -191,7 +198,7 @@ func (c *MockCourierClient) executeWithRetry(ctx context.Context) (string, error
 			return "", err
 		}
 
-		res, err := c.singleAttempt(ctx)
+		res, err := c.singleAttempt(ctx, orderNo)
 		if err == nil {
 			return res, nil
 		}
@@ -212,7 +219,7 @@ func (c *MockCourierClient) executeWithRetry(ctx context.Context) (string, error
 	return "", lastErr
 }
 
-func (c *MockCourierClient) singleAttempt(ctx context.Context) (string, error) {
+func (c *MockCourierClient) singleAttempt(ctx context.Context, orderNo string) (string, error) {
 	mode := c.currentMode()
 
 	switch mode {
@@ -234,6 +241,12 @@ func (c *MockCourierClient) singleAttempt(ctx context.Context) (string, error) {
 			return "", callCtx.Err()
 		case <-timer.C:
 		}
+	}
+
+	// like a carrier that honors a client reference, retrying one order never books a second shipment
+	if orderNo != "" {
+		sum := sha256.Sum256([]byte(orderNo))
+		return "NSX-" + strings.ToUpper(hex.EncodeToString(sum[:4])), nil
 	}
 
 	var b [4]byte

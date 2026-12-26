@@ -136,7 +136,7 @@ export function ReceivePutawayModal({
         </div>
       }
     >
-      <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form id={formId} noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {submitError ? <InlineAlert tone="error" message={submitError} /> : null}
 
         <Select
