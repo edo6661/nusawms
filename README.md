@@ -4,6 +4,13 @@ NusaWMS is a portfolio-grade Warehouse Management System (`WH-JKT`) built with *
 
 **Live demo:** [wms.edawg.my.id](https://wms.edawg.my.id) (no login required, data resets daily)
 
+## Two-Minute Tour
+
+1. **Rack Map:** click bin `ZN-A-R01-B01` to see its batches, expiry dates, and stock ledger. Try **Put on HOLD** on a batch with reserved units: the app refuses and says why.
+2. **Operations:** create an outbound order for 45 units of `SKU-MED-002`. Open it to see that the expired lot was skipped and the earliest valid lots were picked first. Then scan, dispatch, and get a tracking number.
+3. **Chaos Lab:** fire 50 simultaneous orders at 5 units. Exactly 5 succeed, 45 are rejected, and nothing is oversold.
+4. **Chaos Lab:** trigger a poison pill, watch it land in the dead-letter table, and replay it.
+
 ## Architecture
 
 ```mermaid
@@ -80,14 +87,18 @@ Execution Time: 0.604 ms
 ```bash
 # 1. Start PostgreSQL 17 & RabbitMQ 4
 cp .env.example .env
-docker compose up -d postgres rabbitmq
+docker compose up -d --wait postgres rabbitmq
 
-# 2. Run migrations & idempotent WIB relative-date seeder, then start Go API
+# 2. Create the tables (first run only)
+docker compose exec -T postgres psql -U nusawms -d nusawms < backend/migrations/000001_init_schema.up.sql
+
+# 3. Load the settings and demo data (dates relative to today), then start the Go API
+set -a; . ./.env; set +a
 cd backend
 go run ./cmd/seed
 go run ./cmd/api
 
-# 3. Start React 19 frontend (in a second terminal)
+# 4. Start React 19 frontend (in a second terminal)
 cd frontend
 npm ci
 npm run dev
