@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,47 +26,110 @@ const (
 	RoutingKeyDLQ           = "wms.dlq"
 )
 
+const (
+	brokerDialTimeout    = 5 * time.Second
+	brokerPublishTimeout = 5 * time.Second
+	brokerCloseTimeout   = 2 * time.Second
+	reconnectMinDelay    = 500 * time.Millisecond
+	reconnectMaxDelay    = 10 * time.Second
+	outboxOutagePause    = 3 * time.Second
+	expectedConsumers    = 2
+)
+
+var errClientClosed = errors.New("rabbitmq client is closed")
+
 type RabbitMQClient struct {
+	url       string
+	connMu    sync.Mutex
 	conn      *amqp.Connection
+	socket    net.Conn
+	live      atomic.Pointer[amqp.Connection]
 	pubCh     *amqp.Channel
-	confirmCh <-chan amqp.Confirmation
+	closed    bool
 	pubMu     sync.Mutex
+	consumers atomic.Int32
 	errStore  sync.Map
 	logger    *slog.Logger
 }
 
 func NewRabbitMQClient(url string, logger *slog.Logger) (*RabbitMQClient, error) {
-	conn, err := amqp.Dial(url)
-	if err != nil {
-		return nil, fmt.Errorf("dial rabbitmq: %w", err)
-	}
-
-	pubCh, err := conn.Channel()
-	if err != nil {
-		_ = conn.Close()
-		return nil, fmt.Errorf("open rabbitmq publish channel: %w", err)
-	}
-
-	if err := declareTopology(pubCh); err != nil {
-		_ = pubCh.Close()
-		_ = conn.Close()
+	c := &RabbitMQClient{url: url, logger: logger}
+	if _, _, err := c.session(); err != nil {
 		return nil, err
 	}
+	return c, nil
+}
 
-	if err := pubCh.Confirm(false); err != nil {
-		_ = pubCh.Close()
-		_ = conn.Close()
-		return nil, fmt.Errorf("enable publisher confirms: %w", err)
+// session returns a live connection and publish channel, dialing again after the broker dropped them
+func (c *RabbitMQClient) session() (*amqp.Connection, *amqp.Channel, error) {
+	c.connMu.Lock()
+	defer c.connMu.Unlock()
+
+	if c.closed {
+		return nil, nil, errClientClosed
 	}
 
-	confirmCh := pubCh.NotifyPublish(make(chan amqp.Confirmation, 64))
+	if c.conn == nil || c.conn.IsClosed() {
+		var socket net.Conn
+		conn, err := amqp.DialConfig(c.url, amqp.Config{Dial: func(network, addr string) (net.Conn, error) {
+			s, dialErr := amqp.DefaultDial(brokerDialTimeout)(network, addr)
+			socket = s
+			return s, dialErr
+		}})
+		if err != nil {
+			return nil, nil, fmt.Errorf("dial rabbitmq: %w", err)
+		}
+		c.conn = conn
+		c.socket = socket
+		c.live.Store(conn)
+		c.pubCh = nil
+	}
 
-	return &RabbitMQClient{
-		conn:      conn,
-		pubCh:     pubCh,
-		confirmCh: confirmCh,
-		logger:    logger,
-	}, nil
+	if c.pubCh == nil || c.pubCh.IsClosed() {
+		ch, err := openPublishChannel(c.conn, c.socket)
+		if err != nil {
+			return nil, nil, err
+		}
+		c.pubCh = ch
+	}
+
+	return c.conn, c.pubCh, nil
+}
+
+// openPublishChannel is bounded because a broker under a resource alarm stops reading and never answers.
+// the socket is closed directly, a protocol level close would wait for that same silent broker
+func openPublishChannel(conn *amqp.Connection, socket net.Conn) (*amqp.Channel, error) {
+	stuck := time.AfterFunc(brokerDialTimeout, func() { _ = socket.Close() })
+	defer stuck.Stop()
+	return declarePublishChannel(conn)
+}
+
+func declarePublishChannel(conn *amqp.Connection) (*amqp.Channel, error) {
+	ch, err := conn.Channel()
+	if err != nil {
+		return nil, fmt.Errorf("open rabbitmq publish channel: %w", err)
+	}
+	if err := declareTopology(ch); err != nil {
+		_ = ch.Close()
+		return nil, err
+	}
+	if err := ch.Confirm(false); err != nil {
+		_ = ch.Close()
+		return nil, fmt.Errorf("enable publisher confirms: %w", err)
+	}
+	return ch, nil
+}
+
+// Healthy reports the state of the connection the workers really use, not whether a new one could be opened
+func (c *RabbitMQClient) Healthy() error {
+	// read without connMu, a redial in progress must not stall the readiness probe
+	if conn := c.live.Load(); conn == nil || conn.IsClosed() {
+		return errors.New("rabbitmq connection is down")
+	}
+	if active := c.consumers.Load(); active < expectedConsumers {
+		return fmt.Errorf("%d of %d rabbitmq consumers running", active, expectedConsumers)
+	}
+	return nil
 }
 
 func declareTopology(ch *amqp.Channel) error {
@@ -103,13 +168,22 @@ func (c *RabbitMQClient) Publish(ctx context.Context, event domain.OutboxEvent, 
 	c.pubMu.Lock()
 	defer c.pubMu.Unlock()
 
+	_, ch, err := c.session()
+	if err != nil {
+		return fmt.Errorf("%w: %w", domain.ErrBrokerUnavailable, err)
+	}
+
 	headers := amqp.Table{}
 	if traceID != "" {
 		headers["trace_id"] = traceID
 	}
 
-	err := c.pubCh.PublishWithContext(
-		ctx,
+	// the relay holds outbox row locks while publishing, so a silent broker must not keep them forever
+	pubCtx, cancel := context.WithTimeout(ctx, brokerPublishTimeout)
+	defer cancel()
+
+	confirm, err := ch.PublishWithDeferredConfirmWithContext(
+		pubCtx,
 		ExchangeEvents,
 		string(event.EventType),
 		false,
@@ -124,36 +198,113 @@ func (c *RabbitMQClient) Publish(ctx context.Context, event domain.OutboxEvent, 
 		},
 	)
 	if err != nil {
-		return fmt.Errorf("publish event %s: %w", event.ID, err)
+		return fmt.Errorf("%w: publish event %s: %w", domain.ErrBrokerUnavailable, event.ID, err)
 	}
 
-	select {
-	case conf, ok := <-c.confirmCh:
-		if !ok {
-			return errors.New("rabbitmq publish confirm channel closed")
-		}
-		if !conf.Ack {
-			return fmt.Errorf("rabbitmq nacked publish for event %s", event.ID)
-		}
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
+	acked, err := confirm.WaitContext(pubCtx)
+	if err != nil {
+		c.dropPublishChannel(ch)
+		return fmt.Errorf("%w: confirm event %s: %w", domain.ErrBrokerUnavailable, event.ID, err)
 	}
+	if !acked {
+		// a closing channel resolves pending confirms as not acked, which is an outage and not a rejection
+		if ch.IsClosed() {
+			return fmt.Errorf("%w: channel closed before event %s was confirmed", domain.ErrBrokerUnavailable, event.ID)
+		}
+		return fmt.Errorf("rabbitmq nacked publish for event %s", event.ID)
+	}
+	return nil
+}
+
+// dropPublishChannel forgets a stuck channel at once, its close handshake may wait for a silent broker
+func (c *RabbitMQClient) dropPublishChannel(ch *amqp.Channel) {
+	c.connMu.Lock()
+	if c.pubCh == ch {
+		c.pubCh = nil
+	}
+	c.connMu.Unlock()
+	go func() { _ = ch.Close() }()
 }
 
 func (c *RabbitMQClient) Close() error {
-	var errs []error
-	if c.pubCh != nil {
-		if err := c.pubCh.Close(); err != nil && !errors.Is(err, amqp.ErrClosed) {
-			errs = append(errs, err)
+	c.connMu.Lock()
+	defer c.connMu.Unlock()
+
+	c.closed = true
+	if c.conn == nil || c.conn.IsClosed() {
+		return nil
+	}
+	stuck := time.AfterFunc(brokerCloseTimeout, func() { _ = c.socket.Close() })
+	defer stuck.Stop()
+	if err := c.conn.Close(); err != nil && !errors.Is(err, amqp.ErrClosed) {
+		return err
+	}
+	return nil
+}
+
+// consumeForever keeps one consumer alive across broker restarts until ctx is cancelled
+func (c *RabbitMQClient) consumeForever(ctx context.Context, queue, tag string, handle func(amqp.Delivery)) error {
+	delay := reconnectMinDelay
+	for {
+		started, err := c.consumeOnce(ctx, queue, tag, handle)
+		if ctx.Err() != nil || errors.Is(err, errClientClosed) {
+			return nil
+		}
+		if started {
+			delay = reconnectMinDelay
+		}
+		if c.logger != nil {
+			c.logger.Warn("rabbitmq consumer interrupted, reconnecting",
+				slog.String("queue", queue),
+				slog.Duration("retry_in", delay),
+				slog.Any("error", err),
+			)
+		}
+
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil
+		case <-timer.C:
+		}
+		delay = min(delay*2, reconnectMaxDelay)
+	}
+}
+
+func (c *RabbitMQClient) consumeOnce(ctx context.Context, queue, tag string, handle func(amqp.Delivery)) (bool, error) {
+	conn, _, err := c.session()
+	if err != nil {
+		return false, err
+	}
+	ch, err := conn.Channel()
+	if err != nil {
+		return false, fmt.Errorf("open consumer channel for %s: %w", queue, err)
+	}
+	defer func() { _ = ch.Close() }()
+
+	if err := ch.Qos(10, 0, false); err != nil {
+		return false, fmt.Errorf("set qos for %s: %w", queue, err)
+	}
+	deliveries, err := ch.Consume(queue, tag, false, false, false, false, nil)
+	if err != nil {
+		return false, fmt.Errorf("consume %s: %w", queue, err)
+	}
+
+	c.consumers.Add(1)
+	defer c.consumers.Add(-1)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return true, nil
+		case msg, ok := <-deliveries:
+			if !ok {
+				return true, errors.New("delivery channel closed by broker")
+			}
+			handle(msg)
 		}
 	}
-	if c.conn != nil {
-		if err := c.conn.Close(); err != nil && !errors.Is(err, amqp.ErrClosed) {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
 }
 
 func (c *RabbitMQClient) RunOutboxPoller(
@@ -173,6 +324,13 @@ func (c *RabbitMQClient) RunOutboxPoller(
 		if _, err := uc.ProcessOutboxBatch(ctx, batchSize, maxRetries); err != nil && !errors.Is(err, context.Canceled) {
 			if c.logger != nil {
 				c.logger.Error("outbox poller iteration failed", slog.Any("error", err))
+			}
+			if errors.Is(err, domain.ErrBrokerUnavailable) {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(outboxOutagePause):
+				}
 			}
 		}
 
@@ -197,32 +355,9 @@ func (c *RabbitMQClient) RunInboxConsumer(
 		baseBackoff = 100 * time.Millisecond
 	}
 
-	ch, err := c.conn.Channel()
-	if err != nil {
-		return fmt.Errorf("open inbox consumer channel: %w", err)
-	}
-	defer func() { _ = ch.Close() }()
-
-	if err := ch.Qos(10, 0, false); err != nil {
-		return fmt.Errorf("set inbox qos: %w", err)
-	}
-
-	deliveries, err := ch.Consume(QueueOutboundDispatched, "nusawms-inbox-consumer", false, false, false, false, nil)
-	if err != nil {
-		return fmt.Errorf("consume %s: %w", QueueOutboundDispatched, err)
-	}
-
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case msg, ok := <-deliveries:
-			if !ok {
-				return nil
-			}
-			c.processInboxDelivery(ctx, uc, msg, maxRetries, baseBackoff)
-		}
-	}
+	return c.consumeForever(ctx, QueueOutboundDispatched, "nusawms-inbox-consumer", func(msg amqp.Delivery) {
+		c.processInboxDelivery(ctx, uc, msg, maxRetries, baseBackoff)
+	})
 }
 
 func (c *RabbitMQClient) processInboxDelivery(
@@ -277,48 +412,25 @@ func (c *RabbitMQClient) processInboxDelivery(
 }
 
 func (c *RabbitMQClient) RunDLQConsumer(ctx context.Context, uc *usecase.EventUsecase) error {
-	ch, err := c.conn.Channel()
-	if err != nil {
-		return fmt.Errorf("open dlq consumer channel: %w", err)
-	}
-	defer func() { _ = ch.Close() }()
-
-	if err := ch.Qos(10, 0, false); err != nil {
-		return fmt.Errorf("set dlq qos: %w", err)
-	}
-
-	deliveries, err := ch.Consume(QueueDLQ, "nusawms-dlq-consumer", false, false, false, false, nil)
-	if err != nil {
-		return fmt.Errorf("consume %s: %w", QueueDLQ, err)
-	}
-
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case msg, ok := <-deliveries:
-			if !ok {
-				return nil
+	return c.consumeForever(ctx, QueueDLQ, "nusawms-dlq-consumer", func(msg amqp.Delivery) {
+		origID := parseEventID(msg.MessageId)
+		routingKey := extractOriginalRoutingKey(msg)
+		reason := "routed to wms.dlq after consumer rejection"
+		if v, loaded := c.errStore.LoadAndDelete(origID.String()); loaded {
+			if s, ok := v.(string); ok && s != "" {
+				reason = s
 			}
-			origID := parseEventID(msg.MessageId)
-			routingKey := extractOriginalRoutingKey(msg)
-			reason := "routed to wms.dlq after consumer rejection"
-			if v, loaded := c.errStore.LoadAndDelete(origID.String()); loaded {
-				if s, ok := v.(string); ok && s != "" {
-					reason = s
-				}
-			}
-
-			if _, err := uc.HandleDLQMessage(ctx, origID, routingKey, json.RawMessage(msg.Body), reason); err != nil {
-				if c.logger != nil {
-					c.logger.Error("persist dlq message failed", slog.String("event_id", origID.String()), slog.Any("error", err))
-				}
-				_ = msg.Nack(false, true)
-				continue
-			}
-			_ = msg.Ack(false)
 		}
-	}
+
+		if _, err := uc.HandleDLQMessage(ctx, origID, routingKey, json.RawMessage(msg.Body), reason); err != nil {
+			if c.logger != nil {
+				c.logger.Error("persist dlq message failed", slog.String("event_id", origID.String()), slog.Any("error", err))
+			}
+			_ = msg.Nack(false, true)
+			return
+		}
+		_ = msg.Ack(false)
+	})
 }
 
 func backoffWithJitter(base time.Duration, attempt int) time.Duration {

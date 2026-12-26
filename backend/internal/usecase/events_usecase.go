@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -52,6 +53,7 @@ func (u *EventUsecase) ProcessOutboxBatch(ctx context.Context, batchSize, maxRet
 	}
 
 	published := 0
+	var outage error
 	err := u.txMgr.WithinTransaction(ctx, func(txCtx context.Context) error {
 		events, err := u.repo.ClaimPendingOutboxEvents(txCtx, batchSize)
 		if err != nil {
@@ -60,6 +62,11 @@ func (u *EventUsecase) ProcessOutboxBatch(ctx context.Context, batchSize, maxRet
 		for _, ev := range events {
 			traceID := extractTraceID(ev.Payload, domain.TraceIDFromContext(ctx))
 			if pubErr := u.publisher.Publish(txCtx, ev, traceID); pubErr != nil {
+				if errors.Is(pubErr, domain.ErrBrokerUnavailable) {
+					// keep the backlog PENDING without spending retries, a later poll resumes in order
+					outage = pubErr
+					return nil
+				}
 				if u.logger != nil {
 					u.logger.Warn("outbox publish failed",
 						slog.String("event_id", ev.ID.String()),
@@ -81,6 +88,9 @@ func (u *EventUsecase) ProcessOutboxBatch(ctx context.Context, batchSize, maxRet
 		}
 		return nil
 	})
+	if err == nil {
+		err = outage
+	}
 	return published, err
 }
 

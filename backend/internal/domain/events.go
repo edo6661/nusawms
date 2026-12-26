@@ -3,10 +3,14 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// ErrBrokerUnavailable marks a publish that failed because of an outage, not because of the event itself
+var ErrBrokerUnavailable = errors.New("message broker unavailable")
 
 type OutboxEvent struct {
 	ID            uuid.UUID

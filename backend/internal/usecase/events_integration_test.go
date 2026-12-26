@@ -21,6 +21,12 @@ import (
 
 func setupTestRabbitMQ(t *testing.T) string {
 	t.Helper()
+	url, _ := startTestRabbitMQ(t)
+	return url
+}
+
+func startTestRabbitMQ(t *testing.T) (string, testcontainers.Container) {
+	t.Helper()
 
 	ctx := context.Background()
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
@@ -48,7 +54,7 @@ func setupTestRabbitMQ(t *testing.T) string {
 		t.Fatalf("rabbitmq port: %v", err)
 	}
 
-	return fmt.Sprintf("amqp://guest:guest@%s:%s/", host, port.Port())
+	return fmt.Sprintf("amqp://guest:guest@%s:%s/", host, port.Port()), container
 }
 
 func waitUntil(t *testing.T, timeout time.Duration, check func() (bool, error)) {

@@ -52,7 +52,7 @@ func run() error {
 	}()
 
 	metrics := infrastructure.NewMetrics()
-	readinessChecker := infrastructure.NewHealthReadinessChecker(pool, cfg.RabbitMQURL)
+	readinessChecker := infrastructure.NewHealthReadinessChecker(pool, rmqClient)
 	txMgr := repository.NewPostgresTxManager(pool)
 	catalogRepo := repository.NewPostgresCatalogRepository(pool)
 	catalogUC := usecase.NewCatalogUsecase(catalogRepo)
